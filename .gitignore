@@ -6,3 +6,4 @@ ios/Pods/
 macos/Pods/
 *.fig
 *.zip
+.env
