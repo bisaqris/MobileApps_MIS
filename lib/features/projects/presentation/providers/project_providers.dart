@@ -20,13 +20,22 @@ final projectRepositoryProvider = Provider<ProjectRepository>((ref) {
 final projectSearchProvider = StateProvider<String>((ref) => '');
 final projectCategoryFilterProvider =
     StateProvider<ProjectCategory?>((ref) => null);
+final projectManagerFilterProvider = StateProvider<String?>((ref) => null);
+final projectMonthFilterProvider = StateProvider<int?>((ref) => null);
 
 final projectsProvider = FutureProvider.autoDispose<List<Project>>((ref) async {
   final query = ref.watch(projectSearchProvider);
   final category = ref.watch(projectCategoryFilterProvider);
-  final list = await ref.watch(projectRepositoryProvider).fetchProjects(query: query);
-  if (category == null) return list;
-  return list.where((p) => p.category == category).toList();
+  final manager = ref.watch(projectManagerFilterProvider);
+  final month = ref.watch(projectMonthFilterProvider);
+  final list =
+      await ref.watch(projectRepositoryProvider).fetchProjects(query: query);
+  return list.where((p) {
+    final matchCat = category == null || p.category == category;
+    final matchPm = manager == null || p.manager == manager;
+    final matchMonth = month == null || p.eventDate.month == month;
+    return matchCat && matchPm && matchMonth;
+  }).toList();
 });
 
 final allProjectsProvider = FutureProvider.autoDispose<List<Project>>((ref) {

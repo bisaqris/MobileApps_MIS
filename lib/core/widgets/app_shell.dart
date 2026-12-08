@@ -28,10 +28,10 @@ const _allSections = <_MenuSection>[
   _MenuSection(null, [
     _MenuItem('Dashboard', Iconsax.home_2, AppRoutes.dashboard),
     _MenuItem(
-      'Production Cost Approval',
+      'List Application Cost',
       Iconsax.document_text,
       AppRoutes.approvals,
-      allowedRoles: {UserRole.director, UserRole.finance, UserRole.projectManager},
+      allowedRoles: {UserRole.director},
     ),
   ]),
   _MenuSection('SALES', [
@@ -184,10 +184,7 @@ class AppShell extends ConsumerWidget {
           role == UserRole.sales ||
           role == UserRole.projectManager)
         const _MenuItem('Projects', Iconsax.document, AppRoutes.projects),
-      if (role == null ||
-          role == UserRole.director ||
-          role == UserRole.finance ||
-          role == UserRole.projectManager)
+      if (role == null || role == UserRole.director)
         const _MenuItem(
             'Approvals', Iconsax.document_text, AppRoutes.approvals),
       if (role == null ||

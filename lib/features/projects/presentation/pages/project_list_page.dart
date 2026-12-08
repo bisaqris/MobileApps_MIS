@@ -26,6 +26,10 @@ class ProjectListPage extends ConsumerWidget {
     final isFinancialRole = role == UserRole.director ||
         role == UserRole.finance ||
         role == UserRole.sales;
+    final canManageProjects = role == null ||
+        role == UserRole.director ||
+        role == UserRole.sales ||
+        role == UserRole.projectManager;
     final pad = context.pagePadding;
 
     return RefreshIndicator(
@@ -39,8 +43,10 @@ class ProjectListPage extends ConsumerWidget {
                 style: Theme.of(context).textTheme.headlineMedium),
             const SizedBox(height: 16),
             _Toolbar(
-                onSearch: (v) =>
-                    ref.read(projectSearchProvider.notifier).state = v),
+              canAdd: canManageProjects,
+              onSearch: (v) =>
+                  ref.read(projectSearchProvider.notifier).state = v,
+            ),
             const SizedBox(height: 16),
             projects.when(
               loading: () => const Padding(
@@ -50,7 +56,8 @@ class ProjectListPage extends ConsumerWidget {
               error: (e, _) => Text('Gagal memuat data: $e'),
               data: (items) => ResponsiveDataView<Project>(
                 items: items,
-                columns: _buildColumns(context, ref, isFinancialRole),
+                columns: _buildColumns(
+                    context, ref, isFinancialRole, canManageProjects),
                 onRowTap: (p) {
                   context.push('/projects/${p.id}');
                 },
@@ -65,8 +72,8 @@ class ProjectListPage extends ConsumerWidget {
     );
   }
 
-  List<DataColumnDef<Project>> _buildColumns(
-          BuildContext context, WidgetRef ref, bool isFinancialRole) =>
+  List<DataColumnDef<Project>> _buildColumns(BuildContext context,
+          WidgetRef ref, bool isFinancialRole, bool canManageProjects) =>
       [
         DataColumnDef(
           label: 'Project name',
@@ -104,52 +111,64 @@ class ProjectListPage extends ConsumerWidget {
               const StatusBadge(label: 'Cancelled', tone: BadgeTone.danger),
           },
         ),
-        DataColumnDef(
-          label: 'Action',
-          flex: 2,
-          isAction: true,
-          cell: (context, p) => Row(mainAxisSize: MainAxisSize.min, children: [
-            IconButton(
-                onPressed: () => ProjectFormSheet.show(context, project: p),
-                icon: const Icon(Iconsax.edit_2, size: 20),
-                color: AppColors.gray500),
-            IconButton(
-                onPressed: () async {
-                  final confirm = await showDialog<bool>(
-                      context: context,
-                      builder: (ctx) => AlertDialog(
-                            title: const Text('Hapus Proyek'),
-                            content: Text(
-                                'Yakin ingin menghapus proyek "${p.name}"?'),
-                            actions: [
-                              TextButton(
-                                  onPressed: () => Navigator.pop(ctx, false),
-                                  child: const Text('Batal')),
-                              FilledButton(
-                                  onPressed: () => Navigator.pop(ctx, true),
-                                  child: const Text('Hapus'))
-                            ],
-                          ));
-                  if (confirm == true) {
-                    await ref
-                        .read(projectControllerProvider.notifier)
-                        .deleteProject(p.id);
-                  }
-                },
-                icon: const Icon(Iconsax.trash, size: 20),
-                color: AppColors.danger),
-          ]),
-        ),
+        if (canManageProjects)
+          DataColumnDef(
+            label: 'Action',
+            flex: 2,
+            isAction: true,
+            cell: (context, p) => Row(mainAxisSize: MainAxisSize.min, children: [
+              IconButton(
+                  onPressed: () => ProjectFormSheet.show(context, project: p),
+                  icon: const Icon(Iconsax.edit_2, size: 20),
+                  color: AppColors.gray500),
+              IconButton(
+                  onPressed: () async {
+                    final confirm = await showDialog<bool>(
+                        context: context,
+                        builder: (ctx) => AlertDialog(
+                              title: const Text('Hapus Proyek'),
+                              content: Text(
+                                  'Yakin ingin menghapus proyek "${p.name}"?'),
+                              actions: [
+                                TextButton(
+                                    onPressed: () => Navigator.pop(ctx, false),
+                                    child: const Text('Batal')),
+                                FilledButton(
+                                    onPressed: () => Navigator.pop(ctx, true),
+                                    child: const Text('Hapus'))
+                              ],
+                            ));
+                    if (confirm == true) {
+                      await ref
+                          .read(projectControllerProvider.notifier)
+                          .deleteProject(p.id);
+                    }
+                  },
+                  icon: const Icon(Iconsax.trash, size: 20),
+                  color: AppColors.danger),
+            ]),
+          ),
       ];
 }
 
 class _Toolbar extends ConsumerWidget {
-  const _Toolbar({required this.onSearch});
+  const _Toolbar({required this.onSearch, required this.canAdd});
   final ValueChanged<String> onSearch;
+  final bool canAdd;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final selectedCategory = ref.watch(projectCategoryFilterProvider);
+    final selectedPm = ref.watch(projectManagerFilterProvider);
+    final selectedMonth = ref.watch(projectMonthFilterProvider);
+    final allProjects = ref.watch(allProjectsProvider).valueOrNull ?? [];
+    final pmList = allProjects
+        .map((p) => p.manager)
+        .where((m) => m.trim().isNotEmpty && m != '-')
+        .toSet()
+        .toList()
+      ..sort();
+
     final search = TextField(
       onChanged: onSearch,
       decoration: const InputDecoration(
@@ -163,7 +182,7 @@ class _Toolbar extends ConsumerWidget {
       label: const Text('Add Project'),
     );
 
-    final categoryChips = SingleChildScrollView(
+    final filtersRow = SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       child: Row(
         children: [
@@ -183,6 +202,44 @@ class _Toolbar extends ConsumerWidget {
             ),
             const SizedBox(width: 6),
           ],
+          const SizedBox(width: 8),
+          DropdownButton<String?>(
+            value: pmList.contains(selectedPm) ? selectedPm : null,
+            hint: const Text('All PM', style: TextStyle(fontSize: 12)),
+            underline: const SizedBox.shrink(),
+            items: [
+              const DropdownMenuItem<String?>(
+                value: null,
+                child: Text('All PM', style: TextStyle(fontSize: 12)),
+              ),
+              for (final pm in pmList)
+                DropdownMenuItem<String?>(
+                  value: pm,
+                  child: Text(pm, style: const TextStyle(fontSize: 12)),
+                ),
+            ],
+            onChanged: (v) =>
+                ref.read(projectManagerFilterProvider.notifier).state = v,
+          ),
+          const SizedBox(width: 8),
+          DropdownButton<int?>(
+            value: selectedMonth,
+            hint: const Text('All Month', style: TextStyle(fontSize: 12)),
+            underline: const SizedBox.shrink(),
+            items: [
+              const DropdownMenuItem<int?>(
+                value: null,
+                child: Text('All Month', style: TextStyle(fontSize: 12)),
+              ),
+              for (var m = 1; m <= 12; m++)
+                DropdownMenuItem<int?>(
+                  value: m,
+                  child: Text('Bulan $m', style: const TextStyle(fontSize: 12)),
+                ),
+            ],
+            onChanged: (v) =>
+                ref.read(projectMonthFilterProvider.notifier).state = v,
+          ),
         ],
       ),
     );
@@ -200,14 +257,16 @@ class _Toolbar extends ConsumerWidget {
           context.isMobile
               ? Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [search, const SizedBox(height: 12), add])
+                  children: [
+                      search,
+                      if (canAdd) ...[const SizedBox(height: 12), add],
+                    ])
               : Row(children: [
                   Expanded(child: search),
-                  const SizedBox(width: 12),
-                  add,
+                  if (canAdd) ...[const SizedBox(width: 12), add],
                 ]),
           const SizedBox(height: 12),
-          categoryChips,
+          filtersRow,
         ],
       ),
     );
