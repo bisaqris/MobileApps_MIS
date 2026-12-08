@@ -151,6 +151,54 @@ class AppShell extends ConsumerWidget {
         ),
       ),
       body: child,
+      bottomNavigationBar: _buildBottomNav(context, user),
+    );
+  }
+
+  Widget _buildBottomNav(BuildContext context, User? user) {
+    final role = user?.role;
+    final items = <_MenuItem>[
+      const _MenuItem('Dashboard', Iconsax.home_2, AppRoutes.dashboard),
+      if (role == null ||
+          role == UserRole.director ||
+          role == UserRole.sales ||
+          role == UserRole.projectManager)
+        const _MenuItem('Projects', Iconsax.document, AppRoutes.projects),
+      if (role == null ||
+          role == UserRole.director ||
+          role == UserRole.finance ||
+          role == UserRole.projectManager)
+        const _MenuItem(
+            'Approvals', Iconsax.document_text, AppRoutes.approvals),
+      if (role == null ||
+          role == UserRole.director ||
+          role == UserRole.projectManager ||
+          role == UserRole.production)
+        const _MenuItem('Manpower', Iconsax.people, AppRoutes.manpower),
+      const _MenuItem('Profile', Iconsax.user, AppRoutes.profile),
+    ];
+
+    // NavigationBar membutuhkan minimal 2 item dan maksimal 5 item.
+    final visibleItems = items.take(5).toList();
+    var currentIndex = visibleItems.indexWhere(
+      (item) =>
+          location == item.path || location.startsWith('${item.path}/'),
+    );
+    if (currentIndex < 0) currentIndex = 0;
+
+    return NavigationBar(
+      selectedIndex: currentIndex,
+      onDestinationSelected: (idx) => context.go(visibleItems[idx].path),
+      backgroundColor: AppColors.white,
+      indicatorColor: AppColors.primary50,
+      destinations: [
+        for (final item in visibleItems)
+          NavigationDestination(
+            icon: Icon(item.icon, color: AppColors.gray500),
+            selectedIcon: Icon(item.icon, color: AppColors.primary),
+            label: item.label,
+          ),
+      ],
     );
   }
 }
