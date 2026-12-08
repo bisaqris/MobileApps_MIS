@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:iconsax_flutter/iconsax_flutter.dart';
 import 'package:intl/intl.dart';
 import 'package:mis_app/core/theme/app_colors.dart';
+import 'package:mis_app/features/clients/presentation/providers/client_providers.dart';
 import 'package:mis_app/features/projects/domain/entities/project.dart';
 import 'package:mis_app/features/projects/presentation/providers/project_providers.dart';
 
@@ -30,9 +31,12 @@ class _ProjectFormSheetState extends ConsumerState<ProjectFormSheet> {
   final _formKey = GlobalKey<FormState>();
 
   late final TextEditingController _nameCtrl;
-  late final TextEditingController _clientCtrl;
-  late final TextEditingController _managerCtrl;
   late final TextEditingController _contractCtrl;
+
+  String? _selectedClientId;
+  String _selectedClientName = '';
+  String? _selectedPmId;
+  String _selectedPmName = '';
 
   late ProjectCategory _category;
   late DateTime _eventDate;
@@ -43,8 +47,10 @@ class _ProjectFormSheetState extends ConsumerState<ProjectFormSheet> {
     super.initState();
     final p = widget.project;
     _nameCtrl = TextEditingController(text: p?.name ?? '');
-    _clientCtrl = TextEditingController(text: p?.clientName ?? '');
-    _managerCtrl = TextEditingController(text: p?.manager ?? '');
+    _selectedClientId = (p?.clientId.isNotEmpty ?? false) ? p!.clientId : null;
+    _selectedClientName = p?.clientName ?? '';
+    _selectedPmId = p?.projectManagerId;
+    _selectedPmName = p?.manager ?? '';
     _contractCtrl = TextEditingController(
         text: p != null ? p.contractValue.toString() : '');
     _category = p?.category ?? ProjectCategory.event;
@@ -55,8 +61,6 @@ class _ProjectFormSheetState extends ConsumerState<ProjectFormSheet> {
   @override
   void dispose() {
     _nameCtrl.dispose();
-    _clientCtrl.dispose();
-    _managerCtrl.dispose();
     _contractCtrl.dispose();
     super.dispose();
   }
@@ -71,10 +75,10 @@ class _ProjectFormSheetState extends ConsumerState<ProjectFormSheet> {
         id: widget.project?.id ?? '',
         name: _nameCtrl.text.trim(),
         category: _category,
-        clientId:
-            widget.project?.clientId ?? 'd290f1ee-6c54-4b01-90e6-d701748f0851',
-        clientName: _clientCtrl.text.trim(),
-        manager: _managerCtrl.text.trim(),
+        clientId: _selectedClientId ?? '',
+        clientName: _selectedClientName,
+        manager: _selectedPmName,
+        projectManagerId: _selectedPmId,
         contractValue: contractVal,
         eventDate: _eventDate,
         status: _status);
@@ -167,28 +171,79 @@ class _ProjectFormSheetState extends ConsumerState<ProjectFormSheet> {
                 const SizedBox(
                   height: 16,
                 ),
-                TextFormField(
-                  controller: _clientCtrl,
-                  decoration: const InputDecoration(
-                      labelText: 'Client / Company Name',
-                      prefixIcon: Icon(Iconsax.buildings),
-                      hintText: 'Contoh: PT Telkom Indonesia'),
-                  validator: (v) => v == null || v.trim().isEmpty
-                      ? 'Nama client wajib diisi'
-                      : null,
-                ),
+                ref.watch(clientsProvider).when(
+                      loading: () => const LinearProgressIndicator(),
+                      error: (e, _) => Text('Gagal memuat client: $e'),
+                      data: (clients) {
+                        final validIds = clients.map((c) => c.id).toSet();
+                        final currentVal = validIds.contains(_selectedClientId)
+                            ? _selectedClientId
+                            : null;
+                        return DropdownButtonFormField<String>(
+                          value: currentVal,
+                          decoration: const InputDecoration(
+                            labelText: 'Client',
+                            prefixIcon: Icon(Iconsax.buildings),
+                          ),
+                          items: clients
+                              .map((c) => DropdownMenuItem(
+                                    value: c.id,
+                                    child: Text(c.companyName != null
+                                        ? '${c.name} (${c.companyName})'
+                                        : c.name),
+                                  ))
+                              .toList(),
+                          validator: (v) => v == null || v.isEmpty
+                              ? 'Client wajib dipilih'
+                              : null,
+                          onChanged: (v) {
+                            final picked =
+                                clients.where((c) => c.id == v).firstOrNull;
+                            setState(() {
+                              _selectedClientId = v;
+                              _selectedClientName = picked?.name ?? '';
+                            });
+                          },
+                        );
+                      },
+                    ),
                 const SizedBox(
                   height: 16,
                 ),
-                TextFormField(
-                  controller: _managerCtrl,
-                  decoration: const InputDecoration(
-                      labelText: 'Project Manager',
-                      prefixIcon: Icon(Iconsax.user)),
-                  validator: (v) => v == null || v.trim().isEmpty
-                      ? 'Manager wajib diisi'
-                      : null,
-                ),
+                ref.watch(projectManagersProvider).when(
+                      loading: () => const LinearProgressIndicator(),
+                      error: (e, _) =>
+                          Text('Gagal memuat Project Manager: $e'),
+                      data: (managers) {
+                        final validIds =
+                            managers.map((m) => '${m['id']}').toSet();
+                        final currentVal = validIds.contains(_selectedPmId)
+                            ? _selectedPmId
+                            : null;
+                        return DropdownButtonFormField<String>(
+                          value: currentVal,
+                          decoration: const InputDecoration(
+                            labelText: 'Project Manager',
+                            prefixIcon: Icon(Iconsax.user),
+                          ),
+                          items: managers
+                              .map((m) => DropdownMenuItem(
+                                    value: '${m['id']}',
+                                    child: Text('${m['name'] ?? '-'}'),
+                                  ))
+                              .toList(),
+                          onChanged: (v) {
+                            final picked = managers
+                                .where((m) => '${m['id']}' == v)
+                                .firstOrNull;
+                            setState(() {
+                              _selectedPmId = v;
+                              _selectedPmName = '${picked?['name'] ?? ''}';
+                            });
+                          },
+                        );
+                      },
+                    ),
                 const SizedBox(
                   height: 16,
                 ),

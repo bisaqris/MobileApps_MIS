@@ -133,7 +133,7 @@ class ProjectModel extends Project {
       if (projectManagerId != null && projectManagerId!.isNotEmpty)
         'projectManagerId': projectManagerId,
       'contractValue': contractValue,
-      'eventDate': eventDate..toIso8601String().split('T').first,
+      'eventDate': eventDate.toIso8601String().split('T').first,
       if (startDate != null)
         'startDate': startDate!.toIso8601String().split('T').first,
       if (endDate != null)

@@ -42,6 +42,21 @@ final allProjectsProvider = FutureProvider.autoDispose<List<Project>>((ref) {
   return ref.watch(projectRepositoryProvider).fetchProjects();
 });
 
+final projectManagersProvider =
+    FutureProvider.autoDispose<List<Map<String, dynamic>>>((ref) async {
+  final dio = ref.watch(dioProvider);
+  final res = await dio.get<dynamic>(
+    '/users',
+    queryParameters: {'role': 'PROJECT_MANAGER'},
+  );
+  final data = res.data;
+  if (data is List) return data.cast<Map<String, dynamic>>();
+  if (data is Map && data['data'] is List) {
+    return (data['data'] as List).cast<Map<String, dynamic>>();
+  }
+  return [];
+});
+
 final projectDetailProvider =
     FutureProvider.autoDispose.family<Project, String>((ref, id) {
   return ref.watch(projectRepositoryProvider).getProjectById(id);
