@@ -6,7 +6,10 @@ import 'package:intl/intl.dart';
 import 'package:mis_app/core/theme/app_colors.dart';
 import 'package:mis_app/core/utils/formatters.dart';
 import 'package:mis_app/core/widgets/status_badge.dart';
+import 'package:mis_app/features/auth/domain/entities/user.dart';
+import 'package:mis_app/features/auth/presentation/providers/auth_notifier.dart';
 import 'package:mis_app/features/projects/domain/entities/project.dart';
+import 'package:mis_app/features/projects/presentation/providers/project_detail_providers.dart';
 import 'package:mis_app/features/projects/presentation/providers/project_providers.dart';
 import 'package:mis_app/features/projects/presentation/widget/project_form_sheet.dart';
 
@@ -73,7 +76,7 @@ class ProjectDetailPage extends ConsumerWidget {
   }
 }
 
-class _ProjectDetailContent extends StatelessWidget {
+class _ProjectDetailContent extends ConsumerWidget {
   const _ProjectDetailContent({required this.project});
 
   final Project project;
@@ -94,9 +97,29 @@ class _ProjectDetailContent extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final role = ref.watch(authProvider).user?.role;
+    final isFinancial = role == UserRole.director ||
+        role == UserRole.finance ||
+        role == UserRole.sales;
+    final showCostTab = isFinancial || role == UserRole.projectManager;
+
+    final tabs = <Tab>[
+      const Tab(text: 'Project Info'),
+      if (showCostTab)
+        Tab(text: isFinancial ? 'Payment Status' : 'Production Cost'),
+      const Tab(text: 'Production Task'),
+    ];
+
+    final views = <Widget>[
+      _OverviewTab(project: project),
+      if (showCostTab)
+        _PaymentAndCostTab(projectId: project.id, isFinancial: isFinancial),
+      _ProductionTaskTab(projectId: project.id),
+    ];
+
     return DefaultTabController(
-      length: 3,
+      length: tabs.length,
       child: Column(
         children: [
           Container(
@@ -182,33 +205,19 @@ class _ProjectDetailContent extends StatelessWidget {
                 color: Colors.white,
                 border: Border(
                     bottom: BorderSide(color: AppColors.stroke, width: 1))),
-            child: const TabBar(
+            child: TabBar(
               labelColor: AppColors.primary,
               unselectedLabelColor: AppColors.gray500,
               indicatorColor: AppColors.primary,
               indicatorWeight: 3,
-              labelStyle: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+              labelStyle:
+                  const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
               unselectedLabelStyle:
-                  TextStyle(fontWeight: FontWeight.w500, fontSize: 13),
-              tabs: [
-                Tab(
-                  text: 'Overview',
-                ),
-                Tab(
-                  text: 'Dokumen & Links',
-                ),
-                Tab(
-                  text: 'Timeline',
-                )
-              ],
+                  const TextStyle(fontWeight: FontWeight.w500, fontSize: 13),
+              tabs: tabs,
             ),
           ),
-          Expanded(
-              child: TabBarView(children: [
-            _OverviewTab(project: project),
-            _DocumentsTab(project: project),
-            _TimelineTabs(project: project),
-          ]))
+          Expanded(child: TabBarView(children: views))
         ],
       ),
     );
@@ -507,6 +516,221 @@ class _TimelineTabs extends StatelessWidget {
           ),
         )
       ],
+    );
+  }
+}
+
+
+class _PaymentAndCostTab extends ConsumerWidget {
+  const _PaymentAndCostTab({
+    required this.projectId,
+    required this.isFinancial,
+  });
+
+  final String projectId;
+  final bool isFinancial;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final costsAsync = ref.watch(projectCostsProvider(projectId));
+
+    return ListView(
+      padding: const EdgeInsets.all(20),
+      children: [
+        const Text(
+          'Production Cost',
+          style: TextStyle(
+            fontSize: 15,
+            fontWeight: FontWeight.bold,
+            color: AppColors.heading,
+          ),
+        ),
+        const SizedBox(height: 12),
+        costsAsync.when(
+          loading: () => const Center(child: CircularProgressIndicator()),
+          error: (e, _) => Text('Gagal memuat production cost: $e'),
+          data: (costs) {
+            if (costs.isEmpty) {
+              return const Text('Belum ada data production cost.');
+            }
+            return Column(
+              children: [
+                for (final c in costs)
+                  Card(
+                    margin: const EdgeInsets.only(bottom: 10),
+                    child: ListTile(
+                      title: Text(
+                        (c['description'] ?? c['category'] ?? '-') as String,
+                        style: const TextStyle(fontWeight: FontWeight.w600),
+                      ),
+                      subtitle: Text((c['category'] ?? '-') as String),
+                      trailing: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          Text(
+                            Formatters.rupiah(
+                              int.tryParse('${c['amount'] ?? 0}') ?? 0,
+                            ),
+                            style: const TextStyle(
+                              fontWeight: FontWeight.bold,
+                              color: AppColors.primary,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            '${c['status'] ?? 'PENDING'}',
+                            style: const TextStyle(
+                              fontSize: 11,
+                              color: AppColors.gray500,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+              ],
+            );
+          },
+        ),
+        if (isFinancial) ...[
+          const SizedBox(height: 24),
+          const Text(
+            'Quotation',
+            style: TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.bold,
+              color: AppColors.heading,
+            ),
+          ),
+          const SizedBox(height: 12),
+          ref.watch(projectQuotationsProvider(projectId)).when(
+                loading: () => const Center(child: CircularProgressIndicator()),
+                error: (e, _) => Text('Gagal memuat quotation: $e'),
+                data: (items) {
+                  if (items.isEmpty) {
+                    return const Text('Belum ada data quotation.');
+                  }
+                  return Column(
+                    children: [
+                      for (final q in items)
+                        Card(
+                          margin: const EdgeInsets.only(bottom: 10),
+                          child: ListTile(
+                            title: Text(
+                              '${q['quotationNumber'] ?? q['number'] ?? 'Quotation'}',
+                              style:
+                                  const TextStyle(fontWeight: FontWeight.w600),
+                            ),
+                            subtitle: Text('${q['status'] ?? '-'}'),
+                            trailing: Text(
+                              Formatters.rupiah(
+                                int.tryParse('${q['totalAmount'] ?? 0}') ?? 0,
+                              ),
+                              style: const TextStyle(
+                                fontWeight: FontWeight.bold,
+                                color: AppColors.primary,
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
+                  );
+                },
+              ),
+          const SizedBox(height: 24),
+          const Text(
+            'Invoice',
+            style: TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.bold,
+              color: AppColors.heading,
+            ),
+          ),
+          const SizedBox(height: 12),
+          ref.watch(projectInvoicesProvider(projectId)).when(
+                loading: () => const Center(child: CircularProgressIndicator()),
+                error: (e, _) => Text('Gagal memuat invoice: $e'),
+                data: (items) {
+                  if (items.isEmpty) {
+                    return const Text('Belum ada data invoice.');
+                  }
+                  return Column(
+                    children: [
+                      for (final inv in items)
+                        Card(
+                          margin: const EdgeInsets.only(bottom: 10),
+                          child: ListTile(
+                            title: Text(
+                              '${inv['invoiceNumber'] ?? inv['number'] ?? 'Invoice'}',
+                              style:
+                                  const TextStyle(fontWeight: FontWeight.w600),
+                            ),
+                            subtitle: Text('${inv['status'] ?? '-'}'),
+                            trailing: Text(
+                              Formatters.rupiah(
+                                int.tryParse('${inv['totalAmount'] ?? 0}') ?? 0,
+                              ),
+                              style: const TextStyle(
+                                fontWeight: FontWeight.bold,
+                                color: AppColors.primary,
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
+                  );
+                },
+              ),
+        ],
+      ],
+    );
+  }
+}
+
+class _ProductionTaskTab extends ConsumerWidget {
+  const _ProductionTaskTab({required this.projectId});
+
+  final String projectId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final tasksAsync = ref.watch(projectTasksProvider(projectId));
+
+    return tasksAsync.when(
+      loading: () => const Center(child: CircularProgressIndicator()),
+      error: (e, _) => Center(child: Text('Gagal memuat task proyek: $e')),
+      data: (tasks) {
+        if (tasks.isEmpty) {
+          return const Center(child: Text('Belum ada production task.'));
+        }
+        return ListView.builder(
+          padding: const EdgeInsets.all(20),
+          itemCount: tasks.length,
+          itemBuilder: (_, i) {
+            final t = tasks[i];
+            final assignee = t['assignee'] as Map<String, dynamic>?;
+            return Card(
+              margin: const EdgeInsets.only(bottom: 10),
+              child: ListTile(
+                title: Text(
+                  '${t['title'] ?? t['name'] ?? 'Task'}',
+                  style: const TextStyle(fontWeight: FontWeight.w600),
+                ),
+                subtitle: Text(
+                  'PIC: ${assignee?['name'] ?? t['assigneeName'] ?? '-'}',
+                ),
+                trailing: StatusBadge(
+                  label: '${t['status'] ?? 'TODO'}',
+                  tone: '${t['status']}'.toUpperCase() == 'DONE'
+                      ? BadgeTone.success
+                      : BadgeTone.progress,
+                ),
+              ),
+            );
+          },
+        );
+      },
     );
   }
 }
