@@ -5,6 +5,7 @@ import 'package:iconsax_flutter/iconsax_flutter.dart';
 import '../../../../core/responsive/breakpoints.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/widgets/responsive_data_view.dart';
+import '../../../companies/presentation/providers/company_providers.dart';
 import '../../domain/entities/client.dart';
 import '../providers/client_providers.dart';
 
@@ -129,80 +130,107 @@ class ClientListPage extends ConsumerWidget {
     final emailCtrl = TextEditingController(text: client?.email ?? '');
     final phoneCtrl = TextEditingController(text: client?.phone ?? '');
     final addressCtrl = TextEditingController(text: client?.address ?? '');
+    String? selectedCompanyId = client?.companyId;
     final formKey = GlobalKey<FormState>();
 
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      builder: (ctx) => Padding(
-        padding: EdgeInsets.only(
-          top: 24,
-          left: 20,
-          right: 20,
-          bottom: MediaQuery.of(ctx).viewInsets.bottom + 24,
-        ),
-        child: Form(
-          key: formKey,
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(
-                  client == null ? 'Tambah Client' : 'Edit Client',
-                  style: Theme.of(ctx).textTheme.titleLarge,
-                ),
-                const SizedBox(height: 16),
-                TextFormField(
-                  controller: nameCtrl,
-                  decoration: const InputDecoration(labelText: 'Nama PIC'),
-                  validator: (v) =>
-                      v == null || v.trim().isEmpty ? 'Wajib diisi' : null,
-                ),
-                const SizedBox(height: 12),
-                TextFormField(
-                  controller: emailCtrl,
-                  decoration: const InputDecoration(labelText: 'Email'),
-                  keyboardType: TextInputType.emailAddress,
-                  validator: (v) =>
-                      v == null || v.trim().isEmpty ? 'Wajib diisi' : null,
-                ),
-                const SizedBox(height: 12),
-                TextFormField(
-                  controller: phoneCtrl,
-                  decoration: const InputDecoration(labelText: 'No. Telepon'),
-                  keyboardType: TextInputType.phone,
-                  validator: (v) =>
-                      v == null || v.trim().isEmpty ? 'Wajib diisi' : null,
-                ),
-                const SizedBox(height: 12),
-                TextFormField(
-                  controller: addressCtrl,
-                  decoration: const InputDecoration(labelText: 'Alamat'),
-                ),
-                const SizedBox(height: 20),
-                FilledButton(
-                  onPressed: () async {
-                    if (!formKey.currentState!.validate()) return;
-                    final payload = Client(
-                      id: client?.id ?? '',
-                      name: nameCtrl.text.trim(),
-                      email: emailCtrl.text.trim(),
-                      phone: phoneCtrl.text.trim(),
-                      companyId: client?.companyId,
-                      address: addressCtrl.text.trim(),
-                    );
-                    final ctrl = ref.read(clientControllerProvider.notifier);
-                    final ok = client == null
-                        ? await ctrl.createClient(payload)
-                        : await ctrl.updateClient(payload);
-                    if (ctx.mounted && ok) {
-                      Navigator.pop(ctx);
-                    }
-                  },
-                  child: Text(client == null ? 'Simpan' : 'Update'),
-                ),
-              ],
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSheetState) => Padding(
+          padding: EdgeInsets.only(
+            top: 24,
+            left: 20,
+            right: 20,
+            bottom: MediaQuery.of(ctx).viewInsets.bottom + 24,
+          ),
+          child: Form(
+            key: formKey,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    client == null ? 'Tambah Client' : 'Edit Client',
+                    style: Theme.of(ctx).textTheme.titleLarge,
+                  ),
+                  const SizedBox(height: 16),
+                  ref.watch(companiesProvider).when(
+                        loading: () => const LinearProgressIndicator(),
+                        error: (e, _) => Text('Gagal memuat company: $e'),
+                        data: (companies) {
+                          final validIds = companies.map((c) => c.id).toSet();
+                          final currentVal = validIds.contains(selectedCompanyId)
+                              ? selectedCompanyId
+                              : null;
+                          return DropdownButtonFormField<String>(
+                            value: currentVal,
+                            decoration: const InputDecoration(
+                                labelText: 'Company (Opsional)'),
+                            items: companies
+                                .map((c) => DropdownMenuItem(
+                                      value: c.id,
+                                      child: Text(c.name),
+                                    ))
+                                .toList(),
+                            onChanged: (v) =>
+                                setSheetState(() => selectedCompanyId = v),
+                          );
+                        },
+                      ),
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    controller: nameCtrl,
+                    decoration: const InputDecoration(labelText: 'Nama PIC'),
+                    validator: (v) =>
+                        v == null || v.trim().isEmpty ? 'Wajib diisi' : null,
+                  ),
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    controller: emailCtrl,
+                    decoration: const InputDecoration(labelText: 'Email'),
+                    keyboardType: TextInputType.emailAddress,
+                    validator: (v) =>
+                        v == null || v.trim().isEmpty ? 'Wajib diisi' : null,
+                  ),
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    controller: phoneCtrl,
+                    decoration: const InputDecoration(labelText: 'No. Telepon'),
+                    keyboardType: TextInputType.phone,
+                    validator: (v) =>
+                        v == null || v.trim().isEmpty ? 'Wajib diisi' : null,
+                  ),
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    controller: addressCtrl,
+                    decoration: const InputDecoration(labelText: 'Alamat'),
+                  ),
+                  const SizedBox(height: 20),
+                  FilledButton(
+                    onPressed: () async {
+                      if (!formKey.currentState!.validate()) return;
+                      final payload = Client(
+                        id: client?.id ?? '',
+                        name: nameCtrl.text.trim(),
+                        email: emailCtrl.text.trim(),
+                        phone: phoneCtrl.text.trim(),
+                        companyId: selectedCompanyId,
+                        address: addressCtrl.text.trim(),
+                      );
+                      final ctrl = ref.read(clientControllerProvider.notifier);
+                      final ok = client == null
+                          ? await ctrl.createClient(payload)
+                          : await ctrl.updateClient(payload);
+                      if (ctx.mounted && ok) {
+                        Navigator.pop(ctx);
+                      }
+                    },
+                    child: Text(client == null ? 'Simpan' : 'Update'),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
