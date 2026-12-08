@@ -104,12 +104,10 @@ class HttpManpowerRepository implements ManpowerRepository {
         data: model.toUpsertJson(),
       );
 
-      if (manpower.skillIds.isNotEmpty) {
-        await dio.put<dynamic>(
-          '/manpower/${manpower.id}/skills',
-          data: {'skillIds': manpower.skillIds},
-        );
-      }
+      await dio.put<dynamic>(
+        '/manpower/${manpower.id}/skills',
+        data: {'skillIds': manpower.skillIds},
+      );
     } on DioException catch (e) {
       throw Exception(
         'Gagal memperbarui manpower: ${e.response?.data ?? e.message}',
