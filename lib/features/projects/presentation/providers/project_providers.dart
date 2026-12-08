@@ -18,10 +18,15 @@ final projectRepositoryProvider = Provider<ProjectRepository>((ref) {
 });
 
 final projectSearchProvider = StateProvider<String>((ref) => '');
+final projectCategoryFilterProvider =
+    StateProvider<ProjectCategory?>((ref) => null);
 
-final projectsProvider = FutureProvider.autoDispose<List<Project>>((ref) {
+final projectsProvider = FutureProvider.autoDispose<List<Project>>((ref) async {
   final query = ref.watch(projectSearchProvider);
-  return ref.watch(projectRepositoryProvider).fetchProjects(query: query);
+  final category = ref.watch(projectCategoryFilterProvider);
+  final list = await ref.watch(projectRepositoryProvider).fetchProjects(query: query);
+  if (category == null) return list;
+  return list.where((p) => p.category == category).toList();
 });
 
 final allProjectsProvider = FutureProvider.autoDispose<List<Project>>((ref) {

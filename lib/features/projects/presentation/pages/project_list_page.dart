@@ -9,6 +9,8 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/utils/formatters.dart';
 import '../../../../core/widgets/responsive_data_view.dart';
 import '../../../../core/widgets/status_badge.dart';
+import '../../../auth/domain/entities/user.dart';
+import '../../../auth/presentation/providers/auth_notifier.dart';
 import '../../domain/entities/project.dart';
 import '../providers/project_providers.dart';
 
@@ -20,6 +22,10 @@ class ProjectListPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final projects = ref.watch(projectsProvider);
+    final role = ref.watch(authProvider).user?.role;
+    final isFinancialRole = role == UserRole.director ||
+        role == UserRole.finance ||
+        role == UserRole.sales;
     final pad = context.pagePadding;
 
     return RefreshIndicator(
@@ -44,7 +50,7 @@ class ProjectListPage extends ConsumerWidget {
               error: (e, _) => Text('Gagal memuat data: $e'),
               data: (items) => ResponsiveDataView<Project>(
                 items: items,
-                columns: _buildColumns(context, ref),
+                columns: _buildColumns(context, ref, isFinancialRole),
                 onRowTap: (p) {
                   context.push('/projects/${p.id}');
                 },
@@ -60,7 +66,7 @@ class ProjectListPage extends ConsumerWidget {
   }
 
   List<DataColumnDef<Project>> _buildColumns(
-          BuildContext context, WidgetRef ref) =>
+          BuildContext context, WidgetRef ref, bool isFinancialRole) =>
       [
         DataColumnDef(
           label: 'Project name',
@@ -73,10 +79,11 @@ class ProjectListPage extends ConsumerWidget {
             label: 'Category', flex: 2, cell: (_, p) => Text(p.category.label)),
         DataColumnDef(
             label: 'Project manager', flex: 2, cell: (_, p) => Text(p.manager)),
-        DataColumnDef(
-            label: 'Contract Value',
-            flex: 2,
-            cell: (_, p) => Text(Formatters.rupiah(p.contractValue))),
+        if (isFinancialRole)
+          DataColumnDef(
+              label: 'Contract Value',
+              flex: 2,
+              cell: (_, p) => Text(Formatters.rupiah(p.contractValue))),
         DataColumnDef(
             label: 'Event date',
             flex: 2,
@@ -136,12 +143,13 @@ class ProjectListPage extends ConsumerWidget {
       ];
 }
 
-class _Toolbar extends StatelessWidget {
+class _Toolbar extends ConsumerWidget {
   const _Toolbar({required this.onSearch});
   final ValueChanged<String> onSearch;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final selectedCategory = ref.watch(projectCategoryFilterProvider);
     final search = TextField(
       onChanged: onSearch,
       decoration: const InputDecoration(
@@ -155,6 +163,30 @@ class _Toolbar extends StatelessWidget {
       label: const Text('Add Project'),
     );
 
+    final categoryChips = SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        children: [
+          _buildChip(
+            label: 'All',
+            isSelected: selectedCategory == null,
+            onSelected: () =>
+                ref.read(projectCategoryFilterProvider.notifier).state = null,
+          ),
+          const SizedBox(width: 6),
+          for (final cat in ProjectCategory.values) ...[
+            _buildChip(
+              label: cat.label,
+              isSelected: selectedCategory == cat,
+              onSelected: () =>
+                  ref.read(projectCategoryFilterProvider.notifier).state = cat,
+            ),
+            const SizedBox(width: 6),
+          ],
+        ],
+      ),
+    );
+
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -162,16 +194,44 @@ class _Toolbar extends StatelessWidget {
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: AppColors.stroke),
       ),
-      // Toolbar juga adaptif: mobile = bertumpuk, lebar = satu baris.
-      child: context.isMobile
-          ? Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [search, const SizedBox(height: 12), add])
-          : Row(children: [
-              Expanded(child: search),
-              const SizedBox(width: 12),
-              add,
-            ]),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          context.isMobile
+              ? Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [search, const SizedBox(height: 12), add])
+              : Row(children: [
+                  Expanded(child: search),
+                  const SizedBox(width: 12),
+                  add,
+                ]),
+          const SizedBox(height: 12),
+          categoryChips,
+        ],
+      ),
+    );
+  }
+
+  Widget _buildChip({
+    required String label,
+    required bool isSelected,
+    required VoidCallback onSelected,
+  }) {
+    return FilterChip(
+      label: Text(label),
+      selected: isSelected,
+      onSelected: (_) => onSelected(),
+      showCheckmark: false,
+      selectedColor: AppColors.primary50,
+      labelStyle: TextStyle(
+        color: isSelected ? AppColors.primary : AppColors.gray600,
+        fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+        fontSize: 11,
+      ),
+      side: BorderSide(
+        color: isSelected ? AppColors.primary : AppColors.stroke,
+      ),
     );
   }
 }
