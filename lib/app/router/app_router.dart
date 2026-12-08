@@ -1,6 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:mis_app/features/approvals/presentation/pages/approval_list_page.dart';
+import 'package:mis_app/features/companies/presentation/pages/company_list_page.dart';
+import 'package:mis_app/features/manpower/presentation/pages/manpower_list_page.dart';
+import 'package:mis_app/features/projects/presentation/pages/project_detail_page.dart';
+import 'package:mis_app/features/projects/presentation/pages/project_history_page.dart';
+import 'package:mis_app/features/skills/presentation/pages/skill_list_page.dart';
 
 import '../../core/widgets/app_shell.dart';
 import '../../features/auth/presentation/pages/login_page.dart';
@@ -33,7 +39,6 @@ final routerProvider = Provider<GoRouter>((ref) {
       final isLoggingIn = state.uri.path == AppRoutes.login;
 
       if (!isLoggedIn && !isLoggingIn) return AppRoutes.login;
-
       if (isLoggedIn && isLoggingIn) return AppRoutes.dashboard;
 
       return null;
@@ -44,7 +49,7 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (_, __) => const LoginPage(),
       ),
       ShellRoute(
-        builder: (context, state, child) =>
+        builder: (_, state, child) =>
             AppShell(location: state.uri.path, child: child),
         routes: [
           GoRoute(
@@ -56,25 +61,51 @@ final routerProvider = Provider<GoRouter>((ref) {
             path: AppRoutes.projects,
             pageBuilder: (_, __) =>
                 const NoTransitionPage(child: ProjectListPage()),
+            routes: [
+              GoRoute(
+                path: ':id',
+                builder: (context, state) {
+                  final id = state.pathParameters['id'] ?? '';
+                  return ProjectDetailPage(projectId: id);
+                },
+              ),
+            ],
+          ),
+          GoRoute(
+            path: AppRoutes.approvals,
+            pageBuilder: (_, __) =>
+                const NoTransitionPage(child: ApprovalListPage()),
+          ),
+          GoRoute(
+            path: AppRoutes.history,
+            pageBuilder: (_, __) =>
+                const NoTransitionPage(child: ProjectHistoryPage()),
+          ),
+          GoRoute(
+            path: AppRoutes.skills,
+            pageBuilder: (_, __) =>
+                const NoTransitionPage(child: SkillListPage()),
+          ),
+          GoRoute(
+            path: AppRoutes.manpower,
+            pageBuilder: (_, __) =>
+                const NoTransitionPage(child: ManpowerListPage()),
+          ),
+          GoRoute(
+            path: AppRoutes.companies,
+            pageBuilder: (_, __) =>
+                const NoTransitionPage(child: CompanyListPage()),
           ),
           GoRoute(
             path: AppRoutes.profile,
             pageBuilder: (_, __) =>
                 const NoTransitionPage(child: ProfilePage()),
           ),
-
-          for (final p in [
-            AppRoutes.approvals,
-            AppRoutes.history,
-            AppRoutes.manpower,
-            AppRoutes.skills,
-            AppRoutes.clients,
-            AppRoutes.companies,
-          ])
+          for (final p in [AppRoutes.clients])
             GoRoute(
               path: p,
               pageBuilder: (_, __) => NoTransitionPage(
-                child: Center(child: Text('Coming soon: $p')),
+                child: Center(child: Text('Halaman $p — dalam pengembangan')),
               ),
             ),
         ],
