@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mis_app/features/approvals/presentation/pages/approval_list_page.dart';
+import 'package:mis_app/features/clients/presentation/pages/client_list_page.dart';
 import 'package:mis_app/features/companies/presentation/pages/company_list_page.dart';
 import 'package:mis_app/features/manpower/presentation/pages/manpower_list_page.dart';
+import 'package:mis_app/features/positions/presentation/pages/position_list_page.dart';
 import 'package:mis_app/features/projects/presentation/pages/project_detail_page.dart';
 import 'package:mis_app/features/projects/presentation/pages/project_history_page.dart';
 import 'package:mis_app/features/skills/presentation/pages/skill_list_page.dart';
@@ -24,6 +26,7 @@ abstract final class AppRoutes {
   static const history = '/history';
   static const manpower = '/manpower';
   static const skills = '/skills';
+  static const positions = '/positions';
   static const clients = '/clients';
   static const companies = '/companies';
   static const profile = '/profile';
@@ -92,22 +95,25 @@ final routerProvider = Provider<GoRouter>((ref) {
                 const NoTransitionPage(child: ManpowerListPage()),
           ),
           GoRoute(
+            path: AppRoutes.positions,
+            pageBuilder: (_, __) =>
+                const NoTransitionPage(child: PositionListPage()),
+          ),
+          GoRoute(
             path: AppRoutes.companies,
             pageBuilder: (_, __) =>
                 const NoTransitionPage(child: CompanyListPage()),
+          ),
+          GoRoute(
+            path: AppRoutes.clients,
+            pageBuilder: (_, __) =>
+                const NoTransitionPage(child: ClientListPage()),
           ),
           GoRoute(
             path: AppRoutes.profile,
             pageBuilder: (_, __) =>
                 const NoTransitionPage(child: ProfilePage()),
           ),
-          for (final p in [AppRoutes.clients])
-            GoRoute(
-              path: p,
-              pageBuilder: (_, __) => NoTransitionPage(
-                child: Center(child: Text('Halaman $p — dalam pengembangan')),
-              ),
-            ),
         ],
       ),
     ],
