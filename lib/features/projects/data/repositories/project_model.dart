@@ -91,12 +91,6 @@ class ProjectModel extends Project {
             .toString()) ??
         0;
 
-    final eventDate = json['eventDate'] != null || json['event_date'] != null
-        ? DateTime.tryParse(
-                (json['eventDate'] ?? json['event_date']).toString()) ??
-            DateTime.now()
-        : DateTime.now();
-
     final startDate = json['startDate'] != null || json['start_date'] != null
         ? DateTime.tryParse(
             (json['startDate'] ?? json['start_date']).toString())
@@ -105,6 +99,13 @@ class ProjectModel extends Project {
     final endDate = json['endDate'] != null || json['end_date'] != null
         ? DateTime.tryParse((json['endDate'] ?? json['end_date']).toString())
         : null;
+
+    final eventDate = json['eventDate'] != null || json['event_date'] != null
+        ? DateTime.tryParse(
+                (json['eventDate'] ?? json['event_date']).toString()) ??
+            startDate ??
+            DateTime.now()
+        : (startDate ?? DateTime.now());
 
     return ProjectModel(
         id: json['id']?.toString() ?? '',
