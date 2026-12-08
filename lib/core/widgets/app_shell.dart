@@ -140,6 +140,7 @@ class AppShell extends ConsumerWidget {
     }
     return Scaffold(
       appBar: AppBar(
+        automaticallyImplyLeading: false,
         title: const Text(
           'Makromedia',
           style: TextStyle(fontWeight: FontWeight.w600),
@@ -165,11 +166,6 @@ class AppShell extends ConsumerWidget {
           ),
         ],
       ),
-      drawer: Drawer(
-        child: SafeArea(
-          child: _Sidebar(location: location, user: user, closeOnTap: true),
-        ),
-      ),
       body: child,
       bottomNavigationBar: _buildBottomNav(context, user),
     );
@@ -177,7 +173,7 @@ class AppShell extends ConsumerWidget {
 
   Widget _buildBottomNav(BuildContext context, User? user) {
     final role = user?.role;
-    final items = <_MenuItem>[
+    final primaryItems = <_MenuItem>[
       const _MenuItem('Dashboard', Iconsax.home_2, AppRoutes.dashboard),
       if (role == null ||
           role == UserRole.director ||
@@ -192,30 +188,143 @@ class AppShell extends ConsumerWidget {
           role == UserRole.projectManager ||
           role == UserRole.production)
         const _MenuItem('Manpower', Iconsax.people, AppRoutes.manpower),
-      const _MenuItem('Profile', Iconsax.user, AppRoutes.profile),
-    ];
+    ].take(4).toList();
 
-    // NavigationBar membutuhkan minimal 2 item dan maksimal 5 item.
-    final visibleItems = items.take(5).toList();
-    var currentIndex = visibleItems.indexWhere(
+    final primaryPaths = primaryItems.map((e) => e.path).toSet();
+    var currentIndex = primaryItems.indexWhere(
       (item) =>
           location == item.path || location.startsWith('${item.path}/'),
     );
-    if (currentIndex < 0) currentIndex = 0;
+    // Jika halaman aktif bukan salah satu tab utama, sorot tab "Menu" (index terakhir).
+    if (currentIndex < 0) currentIndex = primaryItems.length;
 
     return NavigationBar(
       selectedIndex: currentIndex,
-      onDestinationSelected: (idx) => context.go(visibleItems[idx].path),
+      onDestinationSelected: (idx) {
+        if (idx < primaryItems.length) {
+          context.go(primaryItems[idx].path);
+        } else {
+          _showMoreMenuSheet(context, user, primaryPaths);
+        }
+      },
       backgroundColor: AppColors.white,
       indicatorColor: AppColors.primary50,
       destinations: [
-        for (final item in visibleItems)
+        for (final item in primaryItems)
           NavigationDestination(
             icon: Icon(item.icon, color: AppColors.gray500),
             selectedIcon: Icon(item.icon, color: AppColors.primary),
             label: item.label,
           ),
+        const NavigationDestination(
+          icon: Icon(Iconsax.category, color: AppColors.gray500),
+          selectedIcon: Icon(Iconsax.category, color: AppColors.primary),
+          label: 'Menu',
+        ),
       ],
+    );
+  }
+
+  void _showMoreMenuSheet(
+    BuildContext context,
+    User? user,
+    Set<String> primaryPaths,
+  ) {
+    final sections = _filteredSections(user?.role)
+        .map((s) {
+          final remaining = s.items
+              .where((item) => !primaryPaths.contains(item.path))
+              .toList();
+          if (remaining.isEmpty) return null;
+          return _MenuSection(s.title, remaining);
+        })
+        .whereType<_MenuSection>()
+        .toList();
+
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: AppColors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Center(
+                  child: Container(
+                    width: 40,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: AppColors.gray200,
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                for (final section in sections) ...[
+                  if (section.title != null)
+                    Padding(
+                      padding: const EdgeInsets.only(left: 12, top: 8, bottom: 4),
+                      child: Text(
+                        section.title!,
+                        style: const TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.gray400,
+                          letterSpacing: 0.8,
+                        ),
+                      ),
+                    ),
+                  for (final item in section.items)
+                    ListTile(
+                      leading: Icon(
+                        item.icon,
+                        color: location == item.path
+                            ? AppColors.primary
+                            : AppColors.gray600,
+                      ),
+                      title: Text(
+                        item.label,
+                        style: TextStyle(
+                          fontWeight: location == item.path
+                              ? FontWeight.w600
+                              : FontWeight.normal,
+                          color: location == item.path
+                              ? AppColors.primary
+                              : AppColors.heading,
+                        ),
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      selected: location == item.path,
+                      selectedTileColor: AppColors.primary50,
+                      onTap: () {
+                        Navigator.pop(ctx);
+                        context.go(item.path);
+                      },
+                    ),
+                ],
+                const Divider(),
+                ListTile(
+                  leading: const Icon(Iconsax.user, color: AppColors.gray600),
+                  title: const Text('Profile'),
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    context.go(AppRoutes.profile);
+                  },
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
