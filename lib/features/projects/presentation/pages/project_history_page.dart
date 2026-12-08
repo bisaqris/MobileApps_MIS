@@ -8,6 +8,8 @@ import 'package:mis_app/core/theme/app_colors.dart';
 import 'package:mis_app/core/utils/formatters.dart';
 import 'package:mis_app/core/widgets/responsive_data_view.dart';
 import 'package:mis_app/core/widgets/status_badge.dart';
+import 'package:mis_app/features/auth/domain/entities/user.dart';
+import 'package:mis_app/features/auth/presentation/providers/auth_notifier.dart';
 import 'package:mis_app/features/projects/domain/entities/project.dart';
 import 'package:mis_app/features/projects/presentation/providers/project_providers.dart';
 
@@ -16,6 +18,10 @@ class ProjectHistoryPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final historyAsync = ref.watch(historyProjectsProvider);
+    final role = ref.watch(authProvider).user?.role;
+    final isFinancialRole = role == UserRole.director ||
+        role == UserRole.finance ||
+        role == UserRole.sales;
     final pad = context.pagePadding;
 
     return RefreshIndicator(
@@ -38,7 +44,8 @@ class ProjectHistoryPage extends ConsumerWidget {
               ),
               const SizedBox(height: 16),
               historyAsync.maybeWhen(
-                  data: (items) => _buildSummaryCards(context, items),
+                  data: (items) =>
+                      _buildSummaryCards(context, items, isFinancialRole),
                   orElse: () => const SizedBox.shrink()),
               const SizedBox(height: 16),
               const _HistoryToolbar(),
@@ -53,7 +60,7 @@ class ProjectHistoryPage extends ConsumerWidget {
                           child: Text('Gagal memuat histori proyek: $e'))),
                   data: (items) => ResponsiveDataView<Project>(
                       items: items,
-                      columns: _buildColumns(context),
+                      columns: _buildColumns(context, isFinancialRole),
                       onRowTap: (p) => context.push('/projects/${p.id}'),
                       emptyMessage:
                           'Tidak ada riwayat proyek yang sesuai dengan filter.',
@@ -66,7 +73,8 @@ class ProjectHistoryPage extends ConsumerWidget {
         ));
   }
 
-  Widget _buildSummaryCards(BuildContext context, List<Project> items) {
+  Widget _buildSummaryCards(
+      BuildContext context, List<Project> items, bool isFinancialRole) {
     final totalAmount = items.fold<int>(0, (sum, p) => sum + p.contractValue);
 
     return LayoutBuilder(builder: (context, constraints) {
@@ -79,6 +87,10 @@ class ProjectHistoryPage extends ConsumerWidget {
           title: 'Completed Projects',
           value: '${items.length} Projects',
           valueColor: AppColors.heading);
+
+      if (!isFinancialRole) {
+        return card1;
+      }
 
       final card2 = _buildSummaryItem(
           icon: Iconsax.money_2,
@@ -170,7 +182,9 @@ class ProjectHistoryPage extends ConsumerWidget {
     );
   }
 
-  List<DataColumnDef<Project>> _buildColumns(BuildContext context) => [
+  List<DataColumnDef<Project>> _buildColumns(
+          BuildContext context, bool isFinancialRole) =>
+      [
         DataColumnDef(
             label: 'Project Name',
             flex: 3,
@@ -187,14 +201,15 @@ class ProjectHistoryPage extends ConsumerWidget {
             cell: (_, p) => Text(p.clientName)),
         DataColumnDef(
             label: 'Project Manager', flex: 2, cell: (_, p) => Text(p.manager)),
-        DataColumnDef(
-            label: 'Contract Value',
-            flex: 2,
-            cell: (_, p) => Text(
-                  Formatters.rupiah(p.contractValue),
-                  style: const TextStyle(
-                      fontWeight: FontWeight.bold, color: AppColors.primary),
-                )),
+        if (isFinancialRole)
+          DataColumnDef(
+              label: 'Contract Value',
+              flex: 2,
+              cell: (_, p) => Text(
+                    Formatters.rupiah(p.contractValue),
+                    style: const TextStyle(
+                        fontWeight: FontWeight.bold, color: AppColors.primary),
+                  )),
         DataColumnDef(
             label: 'Event Date',
             flex: 2,
