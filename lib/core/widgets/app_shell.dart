@@ -61,6 +61,12 @@ const _allSections = <_MenuSection>[
       AppRoutes.skills,
       allowedRoles: {UserRole.director, UserRole.projectManager, UserRole.production},
     ),
+    _MenuItem(
+      'Data Position',
+      Iconsax.briefcase,
+      AppRoutes.positions,
+      allowedRoles: {UserRole.director, UserRole.projectManager, UserRole.production},
+    ),
   ]),
   _MenuSection('CLIENT DATA', [
     _MenuItem(
