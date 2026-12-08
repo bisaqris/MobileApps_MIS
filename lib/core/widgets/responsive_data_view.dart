@@ -38,12 +38,10 @@ class ResponsiveDataView<T> extends StatelessWidget {
   final List<DataColumnDef<T>> columns;
   final ValueChanged<T>? onRowTap;
 
-  /// Opsional: card kustom. Jika null dipakai card otomatis dari [columns].
   final Widget Function(BuildContext context, T item)? cardBuilder;
   final double cardBreakpoint;
   final String emptyMessage;
 
-  /// Mis. pagination "Showing 10 data out of 100".
   final Widget? footer;
 
   @override
@@ -55,7 +53,6 @@ class ResponsiveDataView<T> extends StatelessWidget {
     });
   }
 
-  // ---------- Desktop / tablet lebar: TABEL ----------
   Widget _buildTable(BuildContext context) {
     return Container(
       decoration: BoxDecoration(
@@ -113,7 +110,6 @@ class ResponsiveDataView<T> extends StatelessWidget {
     );
   }
 
-  // ---------- Mobile: LIST OF CARDS (1 baris tabel = 1 card) ----------
   Widget _buildCards(BuildContext context) {
     return Column(
       children: [

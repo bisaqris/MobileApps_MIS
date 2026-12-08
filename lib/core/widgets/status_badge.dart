@@ -4,7 +4,6 @@ import '../theme/app_colors.dart';
 
 enum BadgeTone { info, progress, warning, success, danger, neutral }
 
-/// Pill status kecil (New, On progress, Pending, Approved, Revise, ...).
 class StatusBadge extends StatelessWidget {
   const StatusBadge({super.key, required this.label, this.tone = BadgeTone.neutral});
 
