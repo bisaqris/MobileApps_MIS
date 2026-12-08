@@ -82,6 +82,20 @@ const _allSections = <_MenuSection>[
       allowedRoles: {UserRole.director, UserRole.sales},
     ),
   ]),
+  _MenuSection('SETTING', [
+    _MenuItem(
+      'Category Cost',
+      Iconsax.tag,
+      AppRoutes.categoryCost,
+      allowedRoles: {UserRole.director, UserRole.finance},
+    ),
+    _MenuItem(
+      'Invoice Setting',
+      Iconsax.receipt_item,
+      AppRoutes.invoiceSetting,
+      allowedRoles: {UserRole.director, UserRole.finance},
+    ),
+  ]),
 ];
 
 List<_MenuSection> _filteredSections(UserRole? role) {

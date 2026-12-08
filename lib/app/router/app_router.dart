@@ -8,6 +8,8 @@ import 'package:mis_app/features/manpower/presentation/pages/manpower_list_page.
 import 'package:mis_app/features/positions/presentation/pages/position_list_page.dart';
 import 'package:mis_app/features/projects/presentation/pages/project_detail_page.dart';
 import 'package:mis_app/features/projects/presentation/pages/project_history_page.dart';
+import 'package:mis_app/features/settings/presentation/pages/category_cost_page.dart';
+import 'package:mis_app/features/settings/presentation/pages/invoice_setting_page.dart';
 import 'package:mis_app/features/skills/presentation/pages/skill_list_page.dart';
 
 import '../../core/widgets/app_shell.dart';
@@ -29,6 +31,8 @@ abstract final class AppRoutes {
   static const positions = '/positions';
   static const clients = '/clients';
   static const companies = '/companies';
+  static const categoryCost = '/settings/category-cost';
+  static const invoiceSetting = '/settings/invoice';
   static const profile = '/profile';
 }
 
@@ -103,6 +107,16 @@ final routerProvider = Provider<GoRouter>((ref) {
             path: AppRoutes.companies,
             pageBuilder: (_, __) =>
                 const NoTransitionPage(child: CompanyListPage()),
+          ),
+          GoRoute(
+            path: AppRoutes.categoryCost,
+            pageBuilder: (_, __) =>
+                const NoTransitionPage(child: CategoryCostPage()),
+          ),
+          GoRoute(
+            path: AppRoutes.invoiceSetting,
+            pageBuilder: (_, __) =>
+                const NoTransitionPage(child: InvoiceSettingPage()),
           ),
           GoRoute(
             path: AppRoutes.clients,
