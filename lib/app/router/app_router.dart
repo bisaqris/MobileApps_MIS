@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mis_app/features/approvals/presentation/pages/approval_list_page.dart';
+import 'package:mis_app/features/clients/presentation/pages/client_list_page.dart';
 import 'package:mis_app/features/companies/presentation/pages/company_list_page.dart';
 import 'package:mis_app/features/manpower/presentation/pages/manpower_list_page.dart';
 import 'package:mis_app/features/projects/presentation/pages/project_detail_page.dart';
@@ -97,17 +98,15 @@ final routerProvider = Provider<GoRouter>((ref) {
                 const NoTransitionPage(child: CompanyListPage()),
           ),
           GoRoute(
+            path: AppRoutes.clients,
+            pageBuilder: (_, __) =>
+                const NoTransitionPage(child: ClientListPage()),
+          ),
+          GoRoute(
             path: AppRoutes.profile,
             pageBuilder: (_, __) =>
                 const NoTransitionPage(child: ProfilePage()),
           ),
-          for (final p in [AppRoutes.clients])
-            GoRoute(
-              path: p,
-              pageBuilder: (_, __) => NoTransitionPage(
-                child: Center(child: Text('Halaman $p — dalam pengembangan')),
-              ),
-            ),
         ],
       ),
     ],
