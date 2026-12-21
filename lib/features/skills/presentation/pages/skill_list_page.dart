@@ -213,7 +213,7 @@ class _SkillToolbar extends StatelessWidget {
     final addButton = FilledButton.icon(
       onPressed: onAdd,
       icon: const Icon(Iconsax.add, size: 18),
-      label: const Text('Add Skill'),
+      label: const Text('Tambah Keahlian'),
     );
 
     return Container(

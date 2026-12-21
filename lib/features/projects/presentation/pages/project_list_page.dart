@@ -179,7 +179,7 @@ class _Toolbar extends ConsumerWidget {
     final add = FilledButton.icon(
       onPressed: () => ProjectFormSheet.show(context),
       icon: const Icon(Iconsax.add, size: 18),
-      label: const Text('Add Project'),
+      label: const Text('Tambah Proyek'),
     );
 
     final filtersRow = SingleChildScrollView(
@@ -205,7 +205,7 @@ class _Toolbar extends ConsumerWidget {
           const SizedBox(width: 8),
           DropdownButton<String?>(
             value: pmList.contains(selectedPm) ? selectedPm : null,
-            hint: const Text('All PM', style: TextStyle(fontSize: 12)),
+            hint: const Text('Semua PM', style: TextStyle(fontSize: 12)),
             underline: const SizedBox.shrink(),
             items: [
               const DropdownMenuItem<String?>(
@@ -224,12 +224,12 @@ class _Toolbar extends ConsumerWidget {
           const SizedBox(width: 8),
           DropdownButton<int?>(
             value: selectedMonth,
-            hint: const Text('All Month', style: TextStyle(fontSize: 12)),
+            hint: const Text('Semua Bulan', style: TextStyle(fontSize: 12)),
             underline: const SizedBox.shrink(),
             items: [
               const DropdownMenuItem<int?>(
                 value: null,
-                child: Text('All Month', style: TextStyle(fontSize: 12)),
+                child: Text('Semua Bulan', style: TextStyle(fontSize: 12)),
               ),
               for (var m = 1; m <= 12; m++)
                 DropdownMenuItem<int?>(

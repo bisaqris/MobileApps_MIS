@@ -49,7 +49,7 @@ class ProfilePage extends ConsumerWidget {
               OutlinedButton.icon(
                 onPressed: () => _confirmLogout(context, ref),
                 icon: const Icon(Iconsax.logout, size: 18),
-                label: const Text('Logout'),
+                label: const Text('Keluar'),
                 style: OutlinedButton.styleFrom(
                   foregroundColor: AppColors.danger,
                   side: const BorderSide(color: AppColors.danger),
@@ -75,7 +75,7 @@ class ProfilePage extends ConsumerWidget {
     showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Logout'),
+        title: const Text('Keluar'),
         content: const Text('Apakah Anda yakin ingin keluar dari aplikasi?'),
         actions: [
           TextButton(
@@ -88,7 +88,7 @@ class ProfilePage extends ConsumerWidget {
               ref.read(authProvider.notifier).logout();
             },
             style: FilledButton.styleFrom(backgroundColor: AppColors.danger),
-            child: const Text('Logout'),
+            child: const Text('Keluar'),
           ),
         ],
       ),
@@ -558,7 +558,7 @@ class _ProfileFormState extends ConsumerState<_ProfileForm> {
                   height: 22,
                   child: CircularProgressIndicator(strokeWidth: 2.5, color: AppColors.white),
                 )
-              : const Text('Save'),
+              : const Text('Simpan'),
         );
 
         return Column(

@@ -276,7 +276,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                 foregroundColor: Colors.white70,
                 textStyle: const TextStyle(fontSize: 13),
               ),
-              child: const Text('Forgot Password?'),
+              child: const Text('Lupa Kata Sandi?'),
             ),
           ),
 
@@ -304,7 +304,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                       height: 24,
                       child: CircularProgressIndicator(strokeWidth: 2.5),
                     )
-                  : const Text('Login'),
+                  : const Text('Masuk'),
             ),
           ),
         ],

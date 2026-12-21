@@ -270,7 +270,7 @@ class _ProjectFormSheetState extends ConsumerState<ProjectFormSheet> {
                       Iconsax.calendar_1,
                       color: AppColors.primary,
                     ),
-                    title: const Text('Event Date',
+                    title: const Text('Tanggal Kejadian',
                         style: TextStyle(fontSize: 14)),
                     subtitle: Text(
                         DateFormat('dd MMMM yyyy').format(_eventDate),
@@ -302,19 +302,19 @@ class _ProjectFormSheetState extends ConsumerState<ProjectFormSheet> {
                   spacing: 8,
                   children: [
                     ChoiceChip(
-                      label: const Text('New'),
+                      label: const Text('Baru'),
                       selected: _status == ProjectStatus.draft,
                       onSelected: (s) =>
                           setState(() => _status = ProjectStatus.draft),
                     ),
                     ChoiceChip(
-                      label: const Text('On Progress'),
+                      label: const Text('Sedang Berlangsung'),
                       selected: _status == ProjectStatus.active,
                       onSelected: (s) =>
                           setState(() => _status = ProjectStatus.active),
                     ),
                     ChoiceChip(
-                      label: const Text('Done'),
+                      label: const Text('Selesai'),
                       selected: _status == ProjectStatus.completed,
                       onSelected: (s) =>
                           setState(() => _status = ProjectStatus.completed),

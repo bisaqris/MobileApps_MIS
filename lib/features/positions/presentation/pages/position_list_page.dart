@@ -201,7 +201,7 @@ class _Toolbar extends StatelessWidget {
     final add = FilledButton.icon(
       onPressed: onAdd,
       icon: const Icon(Iconsax.add, size: 18),
-      label: const Text('Add Position'),
+      label: const Text('Tambah Posisi'),
     );
 
     return Container(

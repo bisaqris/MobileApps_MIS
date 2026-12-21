@@ -46,7 +46,7 @@ class ManpowerListPage extends ConsumerWidget {
               ),
               error: (e, _) => Padding(
                 padding: const EdgeInsets.all(24),
-                child: Text('Gagal memuat data manpower: $e'),
+                child: Text('Gagal memuat data SDM: $e'),
               ),
               data: (items) => ResponsiveDataView<Manpower>(
                 items: items,
@@ -180,7 +180,7 @@ class ManpowerListPage extends ConsumerWidget {
     final confirm = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Hapus Manpower'),
+        title: const Text('Hapus SDM'),
         content: Text('Yakin ingin menghapus data manpower "${manpower.name}"?'),
         actions: [
           TextButton(
@@ -233,7 +233,7 @@ class _ManpowerToolbar extends ConsumerWidget {
     final addButton = FilledButton.icon(
       onPressed: () => ManpowerFormSheet.show(context),
       icon: const Icon(Iconsax.add, size: 18),
-      label: const Text('Add Manpower'),
+      label: const Text('Tambah SDM'),
     );
 
     return Container(

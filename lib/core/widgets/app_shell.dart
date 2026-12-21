@@ -314,7 +314,7 @@ class AppShell extends ConsumerWidget {
                 const Divider(),
                 ListTile(
                   leading: const Icon(Iconsax.user, color: AppColors.gray600),
-                  title: const Text('Profile'),
+                  title: const Text('Profil'),
                   onTap: () {
                     Navigator.pop(ctx);
                     context.go(AppRoutes.profile);

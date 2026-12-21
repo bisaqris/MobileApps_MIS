@@ -11,3 +11,6 @@ macos/Pods/
 android/local.properties
 android/app/src/main/java/io/flutter/plugins/GeneratedPluginRegistrant.java
 android/.gradle/
+**/android/key.properties
+**/*.jks
+**/*.keystore

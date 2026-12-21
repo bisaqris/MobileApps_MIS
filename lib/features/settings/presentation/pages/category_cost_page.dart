@@ -43,7 +43,7 @@ class CategoryCostPage extends ConsumerWidget {
                 FilledButton.icon(
                   onPressed: () => _showForm(context, ref),
                   icon: const Icon(Iconsax.add, size: 18),
-                  label: const Text('Add Category'),
+                  label: const Text('Tambah Kategori Biaya'),
                 ),
               ],
             ),

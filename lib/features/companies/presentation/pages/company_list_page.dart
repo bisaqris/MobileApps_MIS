@@ -221,7 +221,7 @@ class _CompanyToolbar extends StatelessWidget {
     final addButton = FilledButton.icon(
       onPressed: onAdd,
       icon: const Icon(Iconsax.add, size: 18),
-      label: const Text('Add Company'),
+      label: const Text('Tambah Perusahaan'),
     );
 
     return Container(
