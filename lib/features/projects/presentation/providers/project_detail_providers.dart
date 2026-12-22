@@ -46,3 +46,50 @@ final projectInvoicesProvider = FutureProvider.autoDispose
   );
   return _unwrapList(res.data);
 });
+
+final projectMembersProvider = FutureProvider.autoDispose
+    .family<List<Map<String, dynamic>>, String>((ref, projectId) async {
+  final dio = ref.watch(dioProvider);
+  final res = await dio.get<dynamic>(ApiEndpoints.projectMembers(projectId));
+  return _unwrapList(res.data);
+});
+
+final projectLinksProvider = FutureProvider.autoDispose
+    .family<List<Map<String, dynamic>>, String>((ref, projectId) async {
+  final dio = ref.watch(dioProvider);
+  final res = await dio.get<dynamic>(ApiEndpoints.projectLinks(projectId));
+  return _unwrapList(res.data);
+});
+
+final projectProgressProvider = FutureProvider.autoDispose
+    .family<List<Map<String, dynamic>>, String>((ref, projectId) async {
+  final dio = ref.watch(dioProvider);
+  final res = await dio.get<dynamic>(ApiEndpoints.projectProgress(projectId));
+  return _unwrapList(res.data);
+});
+
+final projectAttachmentsProvider = FutureProvider.autoDispose
+    .family<List<Map<String, dynamic>>, String>((ref, projectId) async {
+  final dio = ref.watch(dioProvider);
+  final res = await dio.get<dynamic>(ApiEndpoints.projectAttachments(projectId));
+  return _unwrapList(res.data);
+});
+
+final projectPaymentsProvider = FutureProvider.autoDispose
+    .family<Map<String, dynamic>, String>((ref, projectId) async {
+  final dio = ref.watch(dioProvider);
+  final res = await dio.get<dynamic>(ApiEndpoints.projectPayments(projectId));
+  final data = res.data;
+  // Normalisasi respons API: bisa berupa list langsung atau {data: ...}
+  List<Map<String, dynamic>> listData = [];
+  if (data is List) {
+    listData = data.cast<Map<String, dynamic>>();
+  } else if (data is Map && data['data'] is List) {
+    listData = (data['data'] as List).cast<Map<String, dynamic>>();
+  }
+  // Return map with payments list and summary placeholder
+  return {
+    'payments': listData,
+    'summary': {'contractValue': 0, 'totalPaid': 0, 'restOfBill': 0},
+  };
+});
