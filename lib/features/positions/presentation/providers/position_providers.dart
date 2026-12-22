@@ -26,6 +26,12 @@ class PositionController extends StateNotifier<AsyncValue<void>> {
 
   final Ref _ref;
 
+  String get errorMessage {
+    final err = state.error;
+    if (err == null) return 'Terjadi kesalahan.';
+    return err.toString().replaceFirst('Exception: ', '');
+  }
+
   Future<bool> createPosition(Position position) async {
     state = const AsyncValue.loading();
     try {

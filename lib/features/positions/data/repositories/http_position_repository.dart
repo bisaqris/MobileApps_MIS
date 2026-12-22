@@ -1,5 +1,6 @@
 import 'package:dio/dio.dart';
 
+import '../../../../core/network/api_response.dart';
 import '../../domain/entities/position.dart';
 import '../../domain/repositories/position_repository.dart';
 
@@ -25,12 +26,12 @@ class HttpPositionRepository implements PositionRepository {
           .toList();
       final q = query.trim().toLowerCase();
       if (q.isEmpty) return items;
-      return items
-          .where((p) => p.name.toLowerCase().contains(q))
-          .toList();
+      return items.where((p) => p.name.toLowerCase().contains(q)).toList();
     } on DioException catch (e) {
-      throw Exception(
-          'Gagal memuat data position: ${e.response?.statusMessage ?? e.message}');
+      throw Exception(extractApiErrorMessage(
+        e,
+        fallback: 'Gagal memuat data position.',
+      ));
     }
   }
 
@@ -39,8 +40,10 @@ class HttpPositionRepository implements PositionRepository {
     try {
       await dio.post(_path, data: position.toPayload());
     } on DioException catch (e) {
-      throw Exception(
-          'Gagal menambah position: ${e.response?.data ?? e.message}');
+      throw Exception(extractApiErrorMessage(
+        e,
+        fallback: 'Gagal menambah position.',
+      ));
     }
   }
 
@@ -49,8 +52,10 @@ class HttpPositionRepository implements PositionRepository {
     try {
       await dio.patch('$_path/${position.id}', data: position.toPayload());
     } on DioException catch (e) {
-      throw Exception(
-          'Gagal mengubah position: ${e.response?.data ?? e.message}');
+      throw Exception(extractApiErrorMessage(
+        e,
+        fallback: 'Gagal mengubah position.',
+      ));
     }
   }
 
@@ -59,8 +64,10 @@ class HttpPositionRepository implements PositionRepository {
     try {
       await dio.delete('$_path/$id');
     } on DioException catch (e) {
-      throw Exception(
-          'Gagal menghapus position: ${e.response?.data ?? e.message}');
+      throw Exception(extractApiErrorMessage(
+        e,
+        fallback: 'Gagal menghapus position.',
+      ));
     }
   }
 }

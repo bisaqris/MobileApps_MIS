@@ -12,7 +12,6 @@ class MockManpowerRepository implements ManpowerRepository {
       skills: const ['Videography', 'Lighting Design'],
       skillIds: const ['skl-001', 'skl-005'],
       employmentStatus: EmploymentStatus.fulltime,
-      availability: ManpowerAvailability.available,
       standardRate: 1500000,
       createdAt: DateTime(2026, 1, 15),
     ),
@@ -25,7 +24,6 @@ class MockManpowerRepository implements ManpowerRepository {
       skills: const ['Video Editing', 'Motion Graphics'],
       skillIds: const ['skl-002', 'skl-007'],
       employmentStatus: EmploymentStatus.fulltime,
-      availability: ManpowerAvailability.onProject,
       standardRate: 1200000,
       createdAt: DateTime(2026, 1, 20),
     ),
@@ -38,7 +36,6 @@ class MockManpowerRepository implements ManpowerRepository {
       skills: const ['Live Streaming', 'Audio Engineering'],
       skillIds: const ['skl-003', 'skl-004'],
       employmentStatus: EmploymentStatus.freelance,
-      availability: ManpowerAvailability.available,
       standardRate: 1350000,
       createdAt: DateTime(2026, 2, 3),
     ),
@@ -51,7 +48,6 @@ class MockManpowerRepository implements ManpowerRepository {
       skills: const ['Drone Pilot', 'Videography'],
       skillIds: const ['skl-006', 'skl-001'],
       employmentStatus: EmploymentStatus.freelance,
-      availability: ManpowerAvailability.onProject,
       standardRate: 1750000,
       createdAt: DateTime(2026, 2, 18),
     ),
@@ -64,7 +60,6 @@ class MockManpowerRepository implements ManpowerRepository {
       skills: const ['Event Direction', 'Live Streaming'],
       skillIds: const ['skl-008', 'skl-003'],
       employmentStatus: EmploymentStatus.partTime,
-      availability: ManpowerAvailability.available,
       standardRate: 2000000,
       createdAt: DateTime(2026, 3, 5),
     ),
@@ -77,17 +72,13 @@ class MockManpowerRepository implements ManpowerRepository {
       skills: const ['Audio Engineering'],
       skillIds: const ['skl-004'],
       employmentStatus: EmploymentStatus.freelance,
-      availability: ManpowerAvailability.onProject,
       standardRate: 1000000,
       createdAt: DateTime(2026, 3, 12),
     ),
   ];
 
   @override
-  Future<List<Manpower>> fetchManpower({
-    String query = '',
-    ManpowerAvailability? availability,
-  }) async {
+  Future<List<Manpower>> fetchManpower({String query = ''}) async {
     await Future<void>.delayed(const Duration(milliseconds: 250));
     final q = query.trim().toLowerCase();
     return _data.where((m) {
@@ -97,9 +88,7 @@ class MockManpowerRepository implements ManpowerRepository {
           m.phone.toLowerCase().contains(q) ||
           (m.email?.toLowerCase().contains(q) ?? false) ||
           m.skills.any((s) => s.toLowerCase().contains(q));
-      final matchesAvailability =
-          availability == null || m.availability == availability;
-      return matchesQuery && matchesAvailability;
+      return matchesQuery;
     }).toList();
   }
 

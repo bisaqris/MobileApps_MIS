@@ -10,19 +10,19 @@ class ManpowerDetailSheet extends StatelessWidget {
   const ManpowerDetailSheet({
     super.key,
     required this.manpower,
-    required this.onEdit,
-    required this.onDelete,
+    this.onEdit,
+    this.onDelete,
   });
 
   final Manpower manpower;
-  final VoidCallback onEdit;
-  final VoidCallback onDelete;
+  final VoidCallback? onEdit;
+  final VoidCallback? onDelete;
 
   static Future<void> show(
     BuildContext context, {
     required Manpower manpower,
-    required VoidCallback onEdit,
-    required VoidCallback onDelete,
+    VoidCallback? onEdit,
+    VoidCallback? onDelete,
   }) {
     return showModalBottomSheet(
       context: context,
@@ -39,10 +39,6 @@ class ManpowerDetailSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final tone = manpower.availability == ManpowerAvailability.available
-        ? BadgeTone.success
-        : BadgeTone.progress;
-
     return Container(
       padding: const EdgeInsets.fromLTRB(20, 20, 20, 28),
       decoration: const BoxDecoration(
@@ -90,7 +86,10 @@ class ManpowerDetailSheet extends StatelessWidget {
                     ],
                   ),
                 ),
-                StatusBadge(label: manpower.availability.label, tone: tone),
+                StatusBadge(
+                  label: manpower.employmentStatus.label,
+                  tone: BadgeTone.info,
+                ),
               ],
             ),
             const SizedBox(height: 16),
@@ -133,46 +132,51 @@ class ManpowerDetailSheet extends StatelessWidget {
                     )
                     .toList(),
               ),
-            const SizedBox(height: 24),
-            Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: () {
-                      Navigator.pop(context);
-                      onDelete();
-                    },
-                    icon: const Icon(
-                      Iconsax.trash,
-                      size: 18,
-                      color: AppColors.danger,
+            if (onDelete != null || onEdit != null) ...[
+              const SizedBox(height: 24),
+              Row(
+                children: [
+                  if (onDelete != null)
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: () {
+                          Navigator.pop(context);
+                          onDelete!();
+                        },
+                        icon: const Icon(
+                          Iconsax.trash,
+                          size: 18,
+                          color: AppColors.danger,
+                        ),
+                        label: const Text(
+                          'Hapus',
+                          style: TextStyle(color: AppColors.danger),
+                        ),
+                        style: OutlinedButton.styleFrom(
+                          side: const BorderSide(color: AppColors.danger),
+                          padding: const EdgeInsets.symmetric(vertical: 14),
+                        ),
+                      ),
                     ),
-                    label: const Text(
-                      'Hapus',
-                      style: TextStyle(color: AppColors.danger),
+                  if (onDelete != null && onEdit != null)
+                    const SizedBox(width: 12),
+                  if (onEdit != null)
+                    Expanded(
+                      child: FilledButton.icon(
+                        onPressed: () {
+                          Navigator.pop(context);
+                          onEdit!();
+                        },
+                        icon: const Icon(Iconsax.edit_2, size: 18),
+                        label: const Text('Edit Data'),
+                        style: FilledButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(vertical: 14),
+                        ),
+                      ),
                     ),
-                    style: OutlinedButton.styleFrom(
-                      side: const BorderSide(color: AppColors.danger),
-                      padding: const EdgeInsets.symmetric(vertical: 14),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: FilledButton.icon(
-                    onPressed: () {
-                      Navigator.pop(context);
-                      onEdit();
-                    },
-                    icon: const Icon(Iconsax.edit_2, size: 18),
-                    label: const Text('Edit Data'),
-                    style: FilledButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(vertical: 14),
-                    ),
-                  ),
-                ),
-              ],
-            ),
+                ],
+              ),
+            ],
           ],
         ),
       ),

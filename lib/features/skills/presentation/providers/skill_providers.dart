@@ -6,7 +6,7 @@ import '../../data/repositories/mock_skill_repository.dart';
 import '../../domain/entities/skill.dart';
 import '../../domain/repositories/skill_repository.dart';
 
-// Set ke 'false' jika URL backend sudah aktif kembali
+// Set ke 'true' hanya untuk pengembangan offline
 const bool _useMockData = false;
 
 final skillRepositoryProvider = Provider<SkillRepository>((ref) {
@@ -38,10 +38,18 @@ class SkillController extends StateNotifier<AsyncValue<void>> {
 
   final Ref _ref;
 
-  Future<bool> createSkill(String name) async {
+  String get errorMessage {
+    final err = state.error;
+    if (err == null) return 'Terjadi kesalahan.';
+    return err.toString().replaceFirst('Exception: ', '');
+  }
+
+  Future<bool> createSkill(String name, {bool isActive = true}) async {
     state = const AsyncValue.loading();
     try {
-      await _ref.read(skillRepositoryProvider).createSkill(name);
+      await _ref
+          .read(skillRepositoryProvider)
+          .createSkill(name, isActive: isActive);
       state = const AsyncValue.data(null);
       _ref.invalidate(skillsProvider);
       _ref.invalidate(allSkillsProvider);
@@ -52,10 +60,13 @@ class SkillController extends StateNotifier<AsyncValue<void>> {
     }
   }
 
-  Future<bool> updateSkill(String id, String name) async {
+  Future<bool> updateSkill(String id, String name,
+      {bool isActive = true}) async {
     state = const AsyncValue.loading();
     try {
-      await _ref.read(skillRepositoryProvider).updateSkill(id, name);
+      await _ref
+          .read(skillRepositoryProvider)
+          .updateSkill(id, name, isActive: isActive);
       state = const AsyncValue.data(null);
       _ref.invalidate(skillsProvider);
       _ref.invalidate(allSkillsProvider);
@@ -80,4 +91,3 @@ class SkillController extends StateNotifier<AsyncValue<void>> {
     }
   }
 }
-

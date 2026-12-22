@@ -39,7 +39,6 @@ class _ManpowerFormSheetState extends ConsumerState<ManpowerFormSheet> {
   late final TextEditingController _rateCtrl;
 
   late EmploymentStatus _employmentStatus;
-  late ManpowerAvailability _availability;
   late List<String> _selectedSkillNames;
   late List<String> _selectedSkillIds;
 
@@ -56,7 +55,6 @@ class _ManpowerFormSheetState extends ConsumerState<ManpowerFormSheet> {
       text: m?.standardRate != null ? m!.standardRate.toString() : '',
     );
     _employmentStatus = m?.employmentStatus ?? EmploymentStatus.freelance;
-    _availability = m?.availability ?? ManpowerAvailability.available;
     _selectedSkillNames = List<String>.from(m?.skills ?? const []);
     _selectedSkillIds = List<String>.from(m?.skillIds ?? const []);
   }
@@ -156,7 +154,6 @@ class _ManpowerFormSheetState extends ConsumerState<ManpowerFormSheet> {
       skills: List<String>.from(_selectedSkillNames),
       skillIds: List<String>.from(_selectedSkillIds),
       employmentStatus: _employmentStatus,
-      availability: _availability,
       standardRate: parsedRate,
       createdAt: widget.manpower?.createdAt,
     );
@@ -181,8 +178,11 @@ class _ManpowerFormSheetState extends ConsumerState<ManpowerFormSheet> {
         );
       } else {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Gagal menyimpan data manpower! Cek koneksi Anda.'),
+          SnackBar(
+            content: Text(
+              'Gagal menyimpan data manpower: ${controller.errorMessage}',
+            ),
+            backgroundColor: AppColors.danger,
           ),
         );
       }
@@ -318,23 +318,6 @@ class _ManpowerFormSheetState extends ConsumerState<ManpowerFormSheet> {
                   prefixIcon: Icon(Iconsax.money),
                   hintText: 'Contoh: 1500000',
                 ),
-              ),
-              const SizedBox(height: 16),
-              const Text(
-                'Status Ketersediaan',
-                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
-              ),
-              const SizedBox(height: 8),
-              Wrap(
-                spacing: 8,
-                children: ManpowerAvailability.values.map((avail) {
-                  final selected = _availability == avail;
-                  return ChoiceChip(
-                    label: Text(avail.label),
-                    selected: selected,
-                    onSelected: (_) => setState(() => _availability = avail),
-                  );
-                }).toList(),
               ),
               const SizedBox(height: 16),
               const Text(
