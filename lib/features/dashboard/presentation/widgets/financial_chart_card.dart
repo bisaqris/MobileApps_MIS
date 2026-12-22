@@ -37,14 +37,14 @@ class FinancialChartCard extends ConsumerWidget {
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        'Contract value, paid, and project cost comparison',
+                        'Perbandingan nilai kontrak tiap proyek (geser untuk melihat proyek lain)',
                         style: Theme.of(context).textTheme.bodySmall,
                       ),
                     ],
                   ),
                 ),
                 IconButton(
-                  tooltip: 'Refresh',
+                  tooltip: 'Muat ulang',
                   onPressed: () => ref.invalidate(dashboardSummaryProvider),
                   icon: const Icon(Iconsax.refresh, size: 18),
                 ),
@@ -55,14 +55,12 @@ class FinancialChartCard extends ConsumerWidget {
               spacing: 16,
               runSpacing: 8,
               children: [
-                _LegendItem(color: AppColors.primary, label: 'Contract'),
-                _LegendItem(color: AppColors.success, label: 'Paid'),
-                _LegendItem(color: AppColors.orange, label: 'Project Cost'),
+                _LegendItem(color: AppColors.primary, label: 'Nilai Kontrak'),
               ],
             ),
             const SizedBox(height: 20),
             summaryAsync.when(
-              loading: () => const ShimmerBox(height: 240, borderRadius: 12),
+              loading: () => const ShimmerBox(height: 280, borderRadius: 12),
               error: (err, _) => SizedBox(
                 height: 240,
                 child: Center(
@@ -92,7 +90,7 @@ class FinancialChartCard extends ConsumerWidget {
                     ),
                   );
                 }
-                return _ResponsiveBarChart(points: summary.financialSeries);
+                return _ScrollableBarChart(points: summary.financialSeries);
               },
             ),
           ],
@@ -102,148 +100,149 @@ class FinancialChartCard extends ConsumerWidget {
   }
 }
 
-class _ResponsiveBarChart extends StatelessWidget {
-  const _ResponsiveBarChart({required this.points});
+class _ScrollableBarChart extends StatelessWidget {
+  const _ScrollableBarChart({required this.points});
 
   final List<DashboardChartPoint> points;
 
   @override
   Widget build(BuildContext context) {
     final maxVal = points.fold<int>(0, (prev, p) {
-      final m = math.max(p.contractValue, math.max(p.paidValue, p.costValue));
-      return math.max(prev, m);
+      return math.max(prev, p.contractValue);
     });
     final maxY = maxVal <= 0 ? 100.0 : (maxVal * 1.2);
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        final rodWidth = constraints.maxWidth >= 600 ? 12.0 : 8.0;
-        return SizedBox(
-          height: 260,
-          child: BarChart(
-            BarChartData(
-              maxY: maxY,
-              alignment: BarChartAlignment.spaceAround,
-              barTouchData: BarTouchData(
-                enabled: true,
-                touchTooltipData: BarTouchTooltipData(
-                  getTooltipColor: (_) => AppColors.heading,
-                  tooltipRoundedRadius: 8,
-                  tooltipPadding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 8,
-                  ),
-                  getTooltipItem: (group, groupIndex, rod, rodIndex) {
-                    final item = points[group.x.toInt()];
-                    final seriesName = switch (rodIndex) {
-                      0 => 'Contract',
-                      1 => 'Paid',
-                      _ => 'Cost',
-                    };
-                    return BarTooltipItem(
-                      '${item.label}\n$seriesName: ${Formatters.rupiah(rod.toY)}',
-                      const TextStyle(
-                        color: AppColors.white,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    );
-                  },
-                ),
-              ),
-              gridData: FlGridData(
-                show: true,
-                drawVerticalLine: false,
-                getDrawingHorizontalLine: (_) => const FlLine(
-                  color: AppColors.gray200,
-                  strokeWidth: 1,
-                ),
-              ),
-              borderData: FlBorderData(show: false),
-              titlesData: FlTitlesData(
-                topTitles: const AxisTitles(
-                  sideTitles: SideTitles(showTitles: false),
-                ),
-                rightTitles: const AxisTitles(
-                  sideTitles: SideTitles(showTitles: false),
-                ),
-                leftTitles: AxisTitles(
-                  sideTitles: SideTitles(
-                    showTitles: true,
-                    reservedSize: 52,
-                    getTitlesWidget: (value, meta) {
-                      if (value == 0) {
-                        return const Text('0', style: TextStyle(fontSize: 11));
-                      }
-                      return Text(
-                        _compactRupiah(value),
-                        style: const TextStyle(
-                          fontSize: 11,
-                          color: AppColors.gray500,
+        const slotWidth = 92.0;
+        final chartWidth = math.max(
+          constraints.maxWidth,
+          points.length * slotWidth + 24,
+        );
+        final rodWidth = 18.0;
+
+        final chart = SizedBox(
+          height: 300,
+          width: chartWidth,
+          child: Padding(
+            padding: const EdgeInsets.only(right: 8),
+            child: BarChart(
+              BarChartData(
+                maxY: maxY,
+                alignment: BarChartAlignment.spaceAround,
+                barTouchData: BarTouchData(
+                  enabled: true,
+                  touchTooltipData: BarTouchTooltipData(
+                    getTooltipColor: (_) => AppColors.heading,
+                    tooltipRoundedRadius: 8,
+                    tooltipPadding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 8,
+                    ),
+                    getTooltipItem: (group, groupIndex, rod, rodIndex) {
+                      final item = points[group.x.toInt()];
+                      return BarTooltipItem(
+                        '${item.fullName ?? item.label}\n'
+                        'Nilai Kontrak: ${Formatters.rupiah(rod.toY)}',
+                        const TextStyle(
+                          color: AppColors.white,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w500,
                         ),
                       );
                     },
                   ),
                 ),
-                bottomTitles: AxisTitles(
-                  sideTitles: SideTitles(
-                    showTitles: true,
-                    reservedSize: 32,
-                    getTitlesWidget: (value, meta) {
-                      final idx = value.toInt();
-                      if (idx < 0 || idx >= points.length) {
-                        return const SizedBox.shrink();
-                      }
-                      return Padding(
-                        padding: const EdgeInsets.only(top: 8),
-                        child: Text(
-                          points[idx].label,
+                gridData: FlGridData(
+                  show: true,
+                  drawVerticalLine: false,
+                  getDrawingHorizontalLine: (_) => const FlLine(
+                    color: AppColors.gray200,
+                    strokeWidth: 1,
+                  ),
+                ),
+                borderData: FlBorderData(show: false),
+                titlesData: FlTitlesData(
+                  topTitles: const AxisTitles(
+                    sideTitles: SideTitles(showTitles: false),
+                  ),
+                  rightTitles: const AxisTitles(
+                    sideTitles: SideTitles(showTitles: false),
+                  ),
+                  leftTitles: AxisTitles(
+                    sideTitles: SideTitles(
+                      showTitles: true,
+                      reservedSize: 52,
+                      getTitlesWidget: (value, meta) {
+                        if (value == 0) {
+                          return const Text('0',
+                              style: TextStyle(fontSize: 11));
+                        }
+                        return Text(
+                          _compactRupiah(value),
                           style: const TextStyle(
                             fontSize: 11,
-                            color: AppColors.textBody,
+                            color: AppColors.gray500,
                           ),
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      );
-                    },
+                        );
+                      },
+                    ),
+                  ),
+                  bottomTitles: AxisTitles(
+                    sideTitles: SideTitles(
+                      showTitles: true,
+                      reservedSize: 44,
+                      getTitlesWidget: (value, meta) {
+                        final idx = value.toInt();
+                        if (idx < 0 || idx >= points.length) {
+                          return const SizedBox.shrink();
+                        }
+                        return Padding(
+                          padding: const EdgeInsets.only(top: 8),
+                          child: SizedBox(
+                            width: slotWidth - 8,
+                            child: Text(
+                              points[idx].label,
+                              style: const TextStyle(
+                                fontSize: 11,
+                                height: 1.15,
+                                color: AppColors.textBody,
+                              ),
+                              textAlign: TextAlign.center,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        );
+                      },
+                    ),
                   ),
                 ),
+                barGroups: [
+                  for (int i = 0; i < points.length; i++)
+                    BarChartGroupData(
+                      x: i,
+                      barRods: [
+                        BarChartRodData(
+                          toY: points[i].contractValue.toDouble(),
+                          color: AppColors.primary,
+                          width: rodWidth,
+                          borderRadius: const BorderRadius.vertical(
+                            top: Radius.circular(4),
+                          ),
+                        ),
+                      ],
+                    ),
+                ],
               ),
-              barGroups: [
-                for (int i = 0; i < points.length; i++)
-                  BarChartGroupData(
-                    x: i,
-                    barsSpace: 4,
-                    barRods: [
-                      BarChartRodData(
-                        toY: points[i].contractValue.toDouble(),
-                        color: AppColors.primary,
-                        width: rodWidth,
-                        borderRadius: const BorderRadius.vertical(
-                          top: Radius.circular(4),
-                        ),
-                      ),
-                      BarChartRodData(
-                        toY: points[i].paidValue.toDouble(),
-                        color: AppColors.success,
-                        width: rodWidth,
-                        borderRadius: const BorderRadius.vertical(
-                          top: Radius.circular(4),
-                        ),
-                      ),
-                      BarChartRodData(
-                        toY: points[i].costValue.toDouble(),
-                        color: AppColors.orange,
-                        width: rodWidth,
-                        borderRadius: const BorderRadius.vertical(
-                          top: Radius.circular(4),
-                        ),
-                      ),
-                    ],
-                  ),
-              ],
             ),
           ),
+        );
+
+        if (chartWidth <= constraints.maxWidth) return chart;
+        return SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: chart,
         );
       },
     );

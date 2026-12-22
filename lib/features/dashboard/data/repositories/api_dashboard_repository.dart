@@ -20,45 +20,44 @@ class ApiDashboardRepository implements DashboardRepository {
     }
 
     try {
-      final response = await dio.get<Map<String, dynamic>>(
-        ApiEndpoints.projects,
+      final summaryRes = await dio.get<Map<String, dynamic>>(
+        ApiEndpoints.dashboardSummary,
       );
-      final raw = unwrapApiData(response.data);
-      final items = _extractList(raw);
+      final raw = unwrapApiData(summaryRes.data);
+      final summary = raw is Map<String, dynamic> ? raw : const <String, dynamic>{};
 
-      int totalContract = 0;
-      int totalPaid = 0;
-      int totalCost = 0;
-      final points = <DashboardChartPoint>[];
+      final totalContract = _toInt(summary['totalContractValue']);
+      final totalPaid = _toInt(summary['totalPaid']);
+      final restOfBill = _toInt(summary['restOfBill']);
+      final totalCost = _toInt(summary['approvedProductionCost']);
 
-      for (final item in items) {
-        final contract = _toInt(item['contractValue']);
-        final paid = _toInt(
-          item['paidAmount'] ?? item['totalPaid'] ?? item['paid'],
+      // Grafik per proyek memakai daftar proyek (contract value tersedia;
+      // nilai paid/cost per proyek tidak disediakan backend).
+      List<DashboardChartPoint> points = const [];
+      try {
+        final projectsRes = await dio.get<dynamic>(
+          ApiEndpoints.projects,
+          queryParameters: {'limit': 100},
         );
-        final cost = _toInt(
-          item['totalCost'] ??
-              item['projectCost'] ??
-              item['productionCost'] ??
-              item['cost'],
-        );
-
-        totalContract += contract;
-        totalPaid += paid;
-        totalCost += cost;
-
-        if (points.length < 6) {
-          final name = (item['name'] ?? 'Project').toString();
-          points.add(DashboardChartPoint(
-            label: name.length > 12 ? '${name.substring(0, 11)}…' : name,
-            contractValue: contract,
-            paidValue: paid,
-            costValue: cost,
-          ));
-        }
+        final projectItems = _extractList(unwrapApiData(projectsRes.data));
+        final rows = projectItems
+            .map((item) => (
+                  name: (item['name'] ?? 'Project').toString(),
+                  contract: _toInt(item['contractValue']),
+                ))
+            .toList()
+          ..sort((a, b) => b.contract.compareTo(a.contract));
+        points = [
+          for (final row in rows)
+            DashboardChartPoint(
+              label: _shortLabel(row.name),
+              fullName: row.name,
+              contractValue: row.contract,
+            ),
+        ];
+      } catch (_) {
+        // Grafik opsional: KPI tetap tampil walau daftar proyek gagal dimuat.
       }
-
-      final restOfBill = (totalContract - totalPaid).clamp(0, totalContract);
 
       return DashboardSummary(
         totalContract: totalContract,
@@ -71,6 +70,29 @@ class ApiDashboardRepository implements DashboardRepository {
       throw Exception(extractApiErrorMessage(
         e,
         fallback: 'Gagal memuat ringkasan dashboard.',
+      ));
+    }
+  }
+
+  @override
+  Future<ProjectCounts> fetchProjectCounts() async {
+    if (_useMockDashboard) {
+      await Future.delayed(const Duration(milliseconds: 300));
+      return const ProjectCounts(
+        total: 4,
+        byStatus: {'DRAFT': 1, 'ACTIVE': 1, 'COMPLETED': 2},
+        byCategory: {'EVENT': 1, 'WEDDING': 1, 'FILM_PRODUCTION': 1},
+      );
+    }
+    try {
+      final res = await dio.get<dynamic>(ApiEndpoints.dashboardProjectCounts);
+      final raw = unwrapApiData(res.data);
+      if (raw is Map<String, dynamic>) return ProjectCounts.fromJson(raw);
+      return const ProjectCounts(total: 0, byCategory: {}, byStatus: {});
+    } on DioException catch (e) {
+      throw Exception(extractApiErrorMessage(
+        e,
+        fallback: 'Gagal memuat jumlah proyek.',
       ));
     }
   }
@@ -116,6 +138,16 @@ class ApiDashboardRepository implements DashboardRepository {
     return num.tryParse(value.toString())?.round() ?? 0;
   }
 
+  /// Label pendek 2 baris untuk sumbu X (nama lengkap tetap di tooltip).
+  String _shortLabel(String name) {
+    final words = name.trim().split(RegExp(r'\s+'));
+    if (words.length == 1) return words.first;
+    final half = (words.length / 2).ceil();
+    final first = words.take(half).join(' ');
+    final second = words.skip(half).join(' ');
+    return '$first\n$second';
+  }
+
   static final _mockSummary = const DashboardSummary(
     totalContract: 180000000,
     totalPaid: 95000000,
@@ -123,28 +155,24 @@ class ApiDashboardRepository implements DashboardRepository {
     totalProjectCost: 62000000,
     financialSeries: [
       DashboardChartPoint(
-        label: 'Summit Live',
-        contractValue: 22000000,
-        paidValue: 15000000,
-        costValue: 8000000,
+        label: 'The Onsen',
+        fullName: 'The Onsen',
+        contractValue: 18000000,
       ),
       DashboardChartPoint(
         label: 'Berkah Abadi',
+        fullName: 'CV Berkah Abadi Corporate Video',
         contractValue: 45000000,
-        paidValue: 25000000,
-        costValue: 18000000,
       ),
       DashboardChartPoint(
         label: 'Nusantara',
+        fullName: 'Nusantara Fest',
         contractValue: 95000000,
-        paidValue: 45000000,
-        costValue: 30000000,
       ),
       DashboardChartPoint(
-        label: 'The Onsen',
-        contractValue: 18000000,
-        paidValue: 10000000,
-        costValue: 6000000,
+        label: 'Annual Summit\nLivestream',
+        fullName: 'Annual Summit Livestream',
+        contractValue: 22000000,
       ),
     ],
   );
@@ -154,18 +182,14 @@ class ApiDashboardRepository implements DashboardRepository {
     DashboardCalendarEvent(
       id: '1',
       title: 'Annual Summit Livestream',
-      category: 'Event',
-      status: 'ON_PROGRESS',
+      type: 'EVENT',
       date: DateTime(_now.year, _now.month, _now.day),
-      contractValue: 22000000,
     ),
     DashboardCalendarEvent(
       id: '2',
       title: 'CV Berkah Abadi Corporate Video',
-      category: 'Corporate Video',
-      status: 'NEW',
+      type: 'EVENT',
       date: DateTime(_now.year, _now.month, _now.day).add(const Duration(days: 3)),
-      contractValue: 45000000,
     ),
   ];
 }
