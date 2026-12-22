@@ -1,5 +1,4 @@
 abstract final class ApiEndpoints {
-
   static const login = '/auth/login';
   static const me = '/auth/me';
 
@@ -14,6 +13,13 @@ abstract final class ApiEndpoints {
 
   static const projects = '/projects';
   static String projectById(String id) => '/projects/$id';
+  static String projectTasks(String projectId) => '/projects/$projectId/tasks';
+
+  static const costCategories = '/production-cost-categories';
+  static String costCategoryById(String id) =>
+      '/production-cost-categories/$id';
+
+  static const invoiceSettings = '/invoice-settings';
 
   static const quotations = '/quotations';
   static String quotationsByProject(String projectId) =>

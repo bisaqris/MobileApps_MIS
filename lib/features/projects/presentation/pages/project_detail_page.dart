@@ -520,7 +520,6 @@ class _TimelineTabs extends StatelessWidget {
   }
 }
 
-
 class _PaymentAndCostTab extends ConsumerWidget {
   const _PaymentAndCostTab({
     required this.projectId,
@@ -709,7 +708,8 @@ class _ProductionTaskTab extends ConsumerWidget {
           itemCount: tasks.length,
           itemBuilder: (_, i) {
             final t = tasks[i];
-            final assignee = t['assignee'] as Map<String, dynamic>?;
+            final assignee =
+                (t['assignee'] ?? t['assignedTo']) as Map<String, dynamic>?;
             return Card(
               margin: const EdgeInsets.only(bottom: 10),
               child: ListTile(

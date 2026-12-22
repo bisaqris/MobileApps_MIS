@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/network/api_endpoints.dart';
 import '../../../../core/network/dio_client.dart';
 
 List<Map<String, dynamic>> _unwrapList(dynamic data) {
@@ -22,10 +23,7 @@ final projectCostsProvider = FutureProvider.autoDispose
 final projectTasksProvider = FutureProvider.autoDispose
     .family<List<Map<String, dynamic>>, String>((ref, projectId) async {
   final dio = ref.watch(dioProvider);
-  final res = await dio.get<dynamic>(
-    '/tasks',
-    queryParameters: {'projectId': projectId},
-  );
+  final res = await dio.get<dynamic>(ApiEndpoints.projectTasks(projectId));
   return _unwrapList(res.data);
 });
 
