@@ -313,8 +313,10 @@ class _OverviewTab extends StatelessWidget {
                 _buildInfoRow(
                     icon: Iconsax.calendar_1,
                     label: 'Event Date',
-                    value: DateFormat('dd MMMM yyyy', 'id_ID')
-                        .format(project.eventDate)),
+                    value: project.eventDate != null
+                        ? DateFormat('dd MMMM yyyy', 'id_ID')
+                            .format(project.eventDate!)
+                        : '-'),
                 _buildInfoRow(
                     icon: Iconsax.location,
                     label: 'Venue / Lokasi',
@@ -508,8 +510,10 @@ class _TimelineTabs extends StatelessWidget {
                     'Tanggal Pelaksanaan',
                     style: TextStyle(fontWeight: FontWeight.w600),
                   ),
-                  subtitle: Text(DateFormat('EEEE, dd MMMM yyyy', 'id_ID')
-                      .format(project.eventDate)),
+                  subtitle: Text(project.eventDate != null
+                      ? DateFormat('EEEE, dd MMMM yyyy', 'id_ID')
+                          .format(project.eventDate!)
+                      : 'Tanggal belum ditentukan'),
                 ),
               ],
             ),

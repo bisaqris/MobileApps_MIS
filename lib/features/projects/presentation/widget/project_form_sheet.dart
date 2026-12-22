@@ -32,6 +32,10 @@ class _ProjectFormSheetState extends ConsumerState<ProjectFormSheet> {
 
   late final TextEditingController _nameCtrl;
   late final TextEditingController _contractCtrl;
+  late final TextEditingController _venueCtrl;
+  late final TextEditingController _descCtrl;
+  late final TextEditingController _clientTypeCtrl;
+  late final TextEditingController _partnershipCtrl;
 
   String? _selectedClientId;
   String _selectedClientName = '';
@@ -39,13 +43,19 @@ class _ProjectFormSheetState extends ConsumerState<ProjectFormSheet> {
   String _selectedPmName = '';
 
   late ProjectCategory _category;
-  late DateTime _eventDate;
+  DateTime? _eventDate;
+  DateTime? _startDate;
+  DateTime? _endDate;
   late ProjectStatus _status;
+
+  /// Proyek final (COMPLETED/CANCELLED) hanya boleh diubah statusnya.
+  late bool _wasLocked;
 
   @override
   void initState() {
     super.initState();
     final p = widget.project;
+    _wasLocked = p?.isLocked ?? false;
     _nameCtrl = TextEditingController(text: p?.name ?? '');
     _selectedClientId = (p?.clientId.isNotEmpty ?? false) ? p!.clientId : null;
     _selectedClientName = p?.clientName ?? '';
@@ -53,8 +63,14 @@ class _ProjectFormSheetState extends ConsumerState<ProjectFormSheet> {
     _selectedPmName = p?.manager ?? '';
     _contractCtrl = TextEditingController(
         text: p != null ? p.contractValue.toString() : '');
+    _venueCtrl = TextEditingController(text: p?.venue ?? '');
+    _descCtrl = TextEditingController(text: p?.description ?? '');
+    _clientTypeCtrl = TextEditingController(text: p?.clientType ?? '');
+    _partnershipCtrl = TextEditingController(text: p?.partnershipModel ?? '');
     _category = p?.category ?? ProjectCategory.event;
-    _eventDate = p?.eventDate ?? DateTime.now();
+    _eventDate = p?.eventDate;
+    _startDate = p?.startDate;
+    _endDate = p?.endDate;
     _status = p?.status ?? ProjectStatus.draft;
   }
 
@@ -62,7 +78,25 @@ class _ProjectFormSheetState extends ConsumerState<ProjectFormSheet> {
   void dispose() {
     _nameCtrl.dispose();
     _contractCtrl.dispose();
+    _venueCtrl.dispose();
+    _descCtrl.dispose();
+    _clientTypeCtrl.dispose();
+    _partnershipCtrl.dispose();
     super.dispose();
+  }
+
+  Future<void> _pickDate({
+    required DateTime? current,
+    required ValueChanged<DateTime?> onPicked,
+  }) async {
+    final now = DateTime.now();
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: current ?? now,
+      firstDate: DateTime(2000),
+      lastDate: DateTime(2100),
+    );
+    if (picked != null) onPicked(picked);
   }
 
   Future<void> _submit() async {
@@ -71,22 +105,60 @@ class _ProjectFormSheetState extends ConsumerState<ProjectFormSheet> {
     final contractVal =
         int.tryParse(_contractCtrl.text.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
 
-    final project = Project(
-        id: widget.project?.id ?? '',
-        name: _nameCtrl.text.trim(),
-        category: _category,
-        clientId: _selectedClientId ?? '',
-        clientName: _selectedClientName,
-        manager: _selectedPmName,
-        projectManagerId: _selectedPmId,
-        contractValue: contractVal,
-        eventDate: _eventDate,
-        status: _status);
+    final existing = widget.project;
+    final project = existing == null
+        ? Project(
+            id: '',
+            name: _nameCtrl.text.trim(),
+            category: _category,
+            clientId: _selectedClientId ?? '',
+            clientName: _selectedClientName,
+            manager: _selectedPmName,
+            projectManagerId: _selectedPmId,
+            contractValue: contractVal,
+            eventDate: _eventDate,
+            startDate: _startDate,
+            endDate: _endDate,
+            venue: _venueCtrl.text.trim().isEmpty ? null : _venueCtrl.text.trim(),
+            description:
+                _descCtrl.text.trim().isEmpty ? null : _descCtrl.text.trim(),
+            clientType: _clientTypeCtrl.text.trim().isEmpty
+                ? null
+                : _clientTypeCtrl.text.trim(),
+            partnershipModel: _partnershipCtrl.text.trim().isEmpty
+                ? null
+                : _partnershipCtrl.text.trim(),
+            status: _status,
+          )
+        : Project(
+            id: existing.id,
+            name: _nameCtrl.text.trim(),
+            category: _category,
+            clientId: _selectedClientId ?? existing.clientId,
+            clientName: _selectedClientName,
+            manager: _selectedPmName,
+            projectManagerId: _selectedPmId,
+            contractValue: contractVal,
+            eventDate: _eventDate,
+            startDate: _startDate,
+            endDate: _endDate,
+            venue: _venueCtrl.text.trim().isEmpty ? null : _venueCtrl.text.trim(),
+            description:
+                _descCtrl.text.trim().isEmpty ? null : _descCtrl.text.trim(),
+            clientType: _clientTypeCtrl.text.trim().isEmpty
+                ? null
+                : _clientTypeCtrl.text.trim(),
+            partnershipModel: _partnershipCtrl.text.trim().isEmpty
+                ? null
+                : _partnershipCtrl.text.trim(),
+            brief: existing.brief,
+            status: _status,
+          );
 
     final controller = ref.read(projectControllerProvider.notifier);
     final isEdit = widget.project != null;
     final success = isEdit
-        ? await controller.updateProject(project)
+        ? await controller.updateProject(project, statusOnly: _wasLocked)
         : await controller.createProject(project);
 
     if (mounted) {
@@ -98,8 +170,11 @@ class _ProjectFormSheetState extends ConsumerState<ProjectFormSheet> {
                 ? 'Proyek berhasil diubah!'
                 : 'Proyek berhasil ditambah!')));
       } else {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-            content: Text('Gagal menyimpan proyek! Cek koneksi Anda.')));
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(
+              'Gagal menyimpan proyek: ${controller.errorMessage}'),
+          backgroundColor: AppColors.danger,
+        ));
       }
     }
   }
@@ -108,6 +183,7 @@ class _ProjectFormSheetState extends ConsumerState<ProjectFormSheet> {
   Widget build(BuildContext context) {
     final isLoading = ref.watch(projectControllerProvider).isLoading;
     final isEdit = widget.project != null;
+    final fieldsDisabled = _wasLocked;
 
     return Container(
       padding: EdgeInsets.only(
@@ -134,196 +210,153 @@ class _ProjectFormSheetState extends ConsumerState<ProjectFormSheet> {
                         borderRadius: BorderRadius.circular(2)),
                   ),
                 ),
-                const SizedBox(
-                  height: 16,
-                ),
+                const SizedBox(height: 16),
                 Text(
-                  isEdit ? 'Edit Project' : 'Add New Project',
+                  isEdit ? 'Edit Project' : 'Tambah Proyek Baru',
                   style: const TextStyle(
                       fontSize: 20, fontWeight: FontWeight.bold),
                 ),
-                const SizedBox(
-                  height: 20,
-                ),
+                if (_wasLocked) ...[
+                  const SizedBox(height: 12),
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: AppColors.warningBg,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: const Text(
+                      'Proyek berstatus ${'COMPLETED/CANCELLED'} terkunci. '
+                      'Hanya status proyek yang dapat diubah. Ubah kembali ke '
+                      'ACTIVE agar field lain dapat diedit.',
+                      style: TextStyle(fontSize: 12),
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 20),
                 TextFormField(
                   controller: _nameCtrl,
+                  enabled: !fieldsDisabled,
                   decoration: const InputDecoration(
-                      labelText: 'Project Name',
+                      labelText: 'Nama Proyek',
                       prefixIcon: Icon(Iconsax.document_text)),
                   validator: (v) => v == null || v.trim().isEmpty
                       ? 'Nama proyek wajib diisi'
                       : null,
                 ),
-                const SizedBox(
-                  height: 16,
-                ),
+                const SizedBox(height: 16),
                 DropdownButtonFormField<ProjectCategory>(
                     initialValue: _category,
                     decoration: const InputDecoration(
-                        labelText: 'Category',
+                        labelText: 'Kategori',
                         prefixIcon: Icon(Iconsax.category)),
                     items: ProjectCategory.values
                         .map((c) =>
                             DropdownMenuItem(value: c, child: Text(c.label)))
                         .toList(),
-                    onChanged: (v) =>
-                        setState(() => _category = v ?? _category)),
-                const SizedBox(
-                  height: 16,
-                ),
-                ref.watch(clientsProvider).when(
-                      loading: () => const LinearProgressIndicator(),
-                      error: (e, _) => Text('Gagal memuat client: $e'),
-                      data: (clients) {
-                        final validIds = clients.map((c) => c.id).toSet();
-                        final currentVal = validIds.contains(_selectedClientId)
-                            ? _selectedClientId
-                            : null;
-                        return DropdownButtonFormField<String>(
-                          value: currentVal,
-                          decoration: const InputDecoration(
-                            labelText: 'Client',
-                            prefixIcon: Icon(Iconsax.buildings),
-                          ),
-                          items: clients
-                              .map((c) => DropdownMenuItem(
-                                    value: c.id,
-                                    child: Text(c.companyName != null
-                                        ? '${c.name} (${c.companyName})'
-                                        : c.name),
-                                  ))
-                              .toList(),
-                          validator: (v) => v == null || v.isEmpty
-                              ? 'Client wajib dipilih'
-                              : null,
-                          onChanged: (v) {
-                            final picked =
-                                clients.where((c) => c.id == v).firstOrNull;
-                            setState(() {
-                              _selectedClientId = v;
-                              _selectedClientName = picked?.name ?? '';
-                            });
-                          },
-                        );
-                      },
-                    ),
-                const SizedBox(
-                  height: 16,
-                ),
-                ref.watch(projectManagersProvider).when(
-                      loading: () => const LinearProgressIndicator(),
-                      error: (e, _) =>
-                          Text('Gagal memuat Project Manager: $e'),
-                      data: (managers) {
-                        final validIds =
-                            managers.map((m) => '${m['id']}').toSet();
-                        final currentVal = validIds.contains(_selectedPmId)
-                            ? _selectedPmId
-                            : null;
-                        return DropdownButtonFormField<String>(
-                          value: currentVal,
-                          decoration: const InputDecoration(
-                            labelText: 'Project Manager',
-                            prefixIcon: Icon(Iconsax.user),
-                          ),
-                          items: managers
-                              .map((m) => DropdownMenuItem(
-                                    value: '${m['id']}',
-                                    child: Text('${m['name'] ?? '-'}'),
-                                  ))
-                              .toList(),
-                          onChanged: (v) {
-                            final picked = managers
-                                .where((m) => '${m['id']}' == v)
-                                .firstOrNull;
-                            setState(() {
-                              _selectedPmId = v;
-                              _selectedPmName = '${picked?['name'] ?? ''}';
-                            });
-                          },
-                        );
-                      },
-                    ),
-                const SizedBox(
-                  height: 16,
-                ),
+                    onChanged: fieldsDisabled
+                        ? null
+                        : (v) => setState(() => _category = v ?? _category)),
+                const SizedBox(height: 16),
+                _buildClientDropdown(fieldsDisabled),
+                const SizedBox(height: 16),
+                _buildPmDropdown(fieldsDisabled),
+                const SizedBox(height: 16),
                 TextFormField(
                   controller: _contractCtrl,
+                  enabled: !fieldsDisabled,
                   keyboardType: TextInputType.number,
                   inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                   decoration: const InputDecoration(
-                      labelText: 'Contract Value (RP)',
+                      labelText: 'Nilai Kontrak (Rp)',
                       prefixIcon: Icon(Iconsax.money),
                       hintText: 'Contoh: 25000000'),
                   validator: (v) => v == null || v.trim().isEmpty
                       ? 'Nilai kontrak wajib diisi'
                       : null,
                 ),
-                const SizedBox(
-                  height: 16,
-                ),
-                Material(
-                  color: Colors.transparent,
-                  child: ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    leading: const Icon(
-                      Iconsax.calendar_1,
-                      color: AppColors.primary,
-                    ),
-                    title: const Text('Tanggal Kejadian',
-                        style: TextStyle(fontSize: 14)),
-                    subtitle: Text(
-                        DateFormat('dd MMMM yyyy').format(_eventDate),
-                        style: const TextStyle(fontWeight: FontWeight.bold)),
-                    trailing: const Icon(
-                      Icons.arrow_forward_ios,
-                      size: 14,
-                    ),
-                    onTap: () async {
-                      final picked = await showDatePicker(
-                          context: context,
-                          initialDate: _eventDate,
-                          firstDate: DateTime(2020),
-                          lastDate: DateTime(2035));
-                      if (picked != null) setState(() => _eventDate = picked);
-                    },
+                const SizedBox(height: 8),
+                _DateTile(
+                  label: 'Tanggal Event (opsional)',
+                  value: _eventDate,
+                  enabled: !fieldsDisabled,
+                  onPick: () => _pickDate(
+                    current: _eventDate,
+                    onPicked: (d) => setState(() => _eventDate = d),
                   ),
+                  onClear: () => setState(() => _eventDate = null),
                 ),
-                const SizedBox(
-                  height: 16,
+                _DateTile(
+                  label: 'Tanggal Mulai (opsional)',
+                  value: _startDate,
+                  enabled: !fieldsDisabled,
+                  onPick: () => _pickDate(
+                    current: _startDate,
+                    onPicked: (d) => setState(() => _startDate = d),
+                  ),
+                  onClear: () => setState(() => _startDate = null),
                 ),
-                const Text('Project Status',
+                _DateTile(
+                  label: 'Tanggal Selesai (opsional)',
+                  value: _endDate,
+                  enabled: !fieldsDisabled,
+                  onPick: () => _pickDate(
+                    current: _endDate,
+                    onPicked: (d) => setState(() => _endDate = d),
+                  ),
+                  onClear: () => setState(() => _endDate = null),
+                ),
+                const SizedBox(height: 8),
+                TextFormField(
+                  controller: _venueCtrl,
+                  enabled: !fieldsDisabled,
+                  decoration: const InputDecoration(
+                      labelText: 'Venue / Lokasi (opsional)',
+                      prefixIcon: Icon(Iconsax.location)),
+                ),
+                const SizedBox(height: 16),
+                TextFormField(
+                  controller: _clientTypeCtrl,
+                  enabled: !fieldsDisabled,
+                  decoration: const InputDecoration(
+                      labelText: 'Tipe Client (opsional)',
+                      prefixIcon: Icon(Iconsax.building_4)),
+                ),
+                const SizedBox(height: 16),
+                TextFormField(
+                  controller: _partnershipCtrl,
+                  enabled: !fieldsDisabled,
+                  decoration: const InputDecoration(
+                      labelText: 'Model Kemitraan (opsional)',
+                      prefixIcon: Icon(Iconsax.people)),
+                ),
+                const SizedBox(height: 16),
+                TextFormField(
+                  controller: _descCtrl,
+                  enabled: !fieldsDisabled,
+                  maxLines: 3,
+                  decoration: const InputDecoration(
+                      labelText: 'Deskripsi (opsional)',
+                      prefixIcon: Icon(Iconsax.note_text),
+                      alignLabelWithHint: true),
+                ),
+                const SizedBox(height: 20),
+                const Text('Status Proyek',
                     style:
                         TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
-                const SizedBox(
-                  height: 8,
-                ),
+                const SizedBox(height: 8),
                 Wrap(
                   spacing: 8,
+                  runSpacing: 8,
                   children: [
-                    ChoiceChip(
-                      label: const Text('Baru'),
-                      selected: _status == ProjectStatus.draft,
-                      onSelected: (s) =>
-                          setState(() => _status = ProjectStatus.draft),
-                    ),
-                    ChoiceChip(
-                      label: const Text('Sedang Berlangsung'),
-                      selected: _status == ProjectStatus.active,
-                      onSelected: (s) =>
-                          setState(() => _status = ProjectStatus.active),
-                    ),
-                    ChoiceChip(
-                      label: const Text('Selesai'),
-                      selected: _status == ProjectStatus.completed,
-                      onSelected: (s) =>
-                          setState(() => _status = ProjectStatus.completed),
-                    ),
+                    for (final status in ProjectStatus.values)
+                      ChoiceChip(
+                        label: Text(_statusLabel(status)),
+                        selected: _status == status,
+                        onSelected: (_) => setState(() => _status = status),
+                      ),
                   ],
                 ),
-                const SizedBox(
-                  height: 28,
-                ),
+                const SizedBox(height: 28),
                 FilledButton(
                     onPressed: isLoading ? null : _submit,
                     style: FilledButton.styleFrom(
@@ -338,10 +371,148 @@ class _ProjectFormSheetState extends ConsumerState<ProjectFormSheet> {
                             isEdit ? 'Update Project' : 'Create Project',
                             style: const TextStyle(
                                 fontSize: 16, fontWeight: FontWeight.bold),
-                          ))
+                          )),
               ],
             ),
           )),
+    );
+  }
+
+  String _statusLabel(ProjectStatus s) {
+    switch (s) {
+      case ProjectStatus.draft:
+        return 'Baru (Draft)';
+      case ProjectStatus.active:
+        return 'Sedang Berlangsung';
+      case ProjectStatus.onHold:
+        return 'Ditunda (On Hold)';
+      case ProjectStatus.completed:
+        return 'Selesai';
+      case ProjectStatus.cancelled:
+        return 'Dibatalkan';
+    }
+  }
+
+  Widget _buildClientDropdown(bool disabled) {
+    return ref.watch(clientsProvider).when(
+          loading: () => const LinearProgressIndicator(),
+          error: (e, _) => Text('Gagal memuat client: $e'),
+          data: (clients) {
+            final validIds = clients.map((c) => c.id).toSet();
+            final currentVal =
+                validIds.contains(_selectedClientId) ? _selectedClientId : null;
+            return DropdownButtonFormField<String>(
+              initialValue: currentVal,
+              decoration: const InputDecoration(
+                labelText: 'Client',
+                prefixIcon: Icon(Iconsax.buildings),
+              ),
+              items: clients
+                  .map((c) => DropdownMenuItem(
+                        value: c.id,
+                        child: Text(c.companyName != null
+                            ? '${c.name} (${c.companyName})'
+                            : c.name),
+                      ))
+                  .toList(),
+              validator: (v) => v == null || v.isEmpty
+                  ? 'Client wajib dipilih'
+                  : null,
+              onChanged: disabled
+                  ? null
+                  : (v) {
+                      final picked =
+                          clients.where((c) => c.id == v).firstOrNull;
+                      setState(() {
+                        _selectedClientId = v;
+                        _selectedClientName = picked?.name ?? '';
+                      });
+                    },
+            );
+          },
+        );
+  }
+
+  Widget _buildPmDropdown(bool disabled) {
+    return ref.watch(projectManagersProvider).when(
+          loading: () => const LinearProgressIndicator(),
+          error: (e, _) => Text('Gagal memuat Project Manager: $e'),
+          data: (managers) {
+            final validIds = managers.map((m) => '${m['id']}').toSet();
+            final currentVal =
+                validIds.contains(_selectedPmId) ? _selectedPmId : null;
+            return DropdownButtonFormField<String>(
+              initialValue: currentVal,
+              decoration: const InputDecoration(
+                labelText: 'Project Manager',
+                prefixIcon: Icon(Iconsax.user),
+              ),
+              items: managers
+                  .map((m) => DropdownMenuItem(
+                        value: '${m['id']}',
+                        child: Text('${m['name'] ?? '-'}'),
+                      ))
+                  .toList(),
+              onChanged: disabled
+                  ? null
+                  : (v) {
+                      final picked =
+                          managers.where((m) => '${m['id']}' == v).firstOrNull;
+                      setState(() {
+                        _selectedPmId = v;
+                        _selectedPmName = '${picked?['name'] ?? ''}';
+                      });
+                    },
+            );
+          },
+        );
+  }
+}
+
+class _DateTile extends StatelessWidget {
+  const _DateTile({
+    required this.label,
+    required this.value,
+    required this.enabled,
+    required this.onPick,
+    required this.onClear,
+  });
+
+  final String label;
+  final DateTime? value;
+  final bool enabled;
+  final VoidCallback onPick;
+  final VoidCallback onClear;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.transparent,
+      child: ListTile(
+        contentPadding: EdgeInsets.zero,
+        enabled: enabled,
+        leading: const Icon(Iconsax.calendar_1, color: AppColors.primary),
+        title: Text(label, style: const TextStyle(fontSize: 13)),
+        subtitle: Text(
+          value == null ? 'Belum dipilih' : DateFormat('dd MMMM yyyy').format(value!),
+          style: TextStyle(
+            fontWeight: value == null ? FontWeight.normal : FontWeight.bold,
+          ),
+        ),
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (value != null && enabled)
+              IconButton(
+                tooltip: 'Hapus tanggal',
+                onPressed: onClear,
+                icon: const Icon(Iconsax.close_circle, size: 18),
+              ),
+            const Icon(Icons.arrow_forward_ios, size: 14),
+          ],
+        ),
+        onTap: enabled ? onPick : null,
+      ),
     );
   }
 }

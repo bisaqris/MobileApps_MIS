@@ -319,7 +319,7 @@ class _ProjectCardTile extends StatelessWidget {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      '${project.category.label} • ${Formatters.rupiah(project.contractValue)} • ${Formatters.date(project.eventDate)}',
+                      '${project.category.label} • ${Formatters.rupiah(project.contractValue)} • ${project.referenceDate == DateTime.fromMillisecondsSinceEpoch(0) ? '-' : Formatters.date(project.referenceDate)}',
                       style: const TextStyle(
                         fontSize: 12,
                         color: AppColors.gray500,

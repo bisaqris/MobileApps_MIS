@@ -1,4 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:mis_app/core/network/api_endpoints.dart';
+import 'package:mis_app/core/network/api_response.dart';
 import 'package:mis_app/core/network/dio_client.dart';
 import 'package:mis_app/features/projects/data/repositories/http_project_repository.dart';
 import 'package:mis_app/features/projects/data/repositories/mock_project_repository.dart';
@@ -6,7 +8,7 @@ import 'package:mis_app/features/projects/data/repositories/mock_project_reposit
 import '../../domain/entities/project.dart';
 import '../../domain/repositories/project_repository.dart';
 
-// Set ke 'false' jika URL backend sudah aktif kembali
+// Set ke 'true' hanya untuk pengembangan offline
 const bool _useMockData = false;
 
 final projectRepositoryProvider = Provider<ProjectRepository>((ref) {
@@ -33,7 +35,7 @@ final projectsProvider = FutureProvider.autoDispose<List<Project>>((ref) async {
   return list.where((p) {
     final matchCat = category == null || p.category == category;
     final matchPm = manager == null || p.manager == manager;
-    final matchMonth = month == null || p.eventDate.month == month;
+    final matchMonth = month == null || p.referenceDate.month == month;
     return matchCat && matchPm && matchMonth;
   }).toList();
 });
@@ -42,17 +44,18 @@ final allProjectsProvider = FutureProvider.autoDispose<List<Project>>((ref) {
   return ref.watch(projectRepositoryProvider).fetchProjects();
 });
 
+/// Daftar Project Manager dari endpoint khusus (bukan `GET /users` yang
+/// dibatasi untuk DIREKTUR).
 final projectManagersProvider =
     FutureProvider.autoDispose<List<Map<String, dynamic>>>((ref) async {
   final dio = ref.watch(dioProvider);
-  final res = await dio.get<dynamic>(
-    '/users',
-    queryParameters: {'role': 'PROJECT_MANAGER'},
-  );
-  final data = res.data;
-  if (data is List) return data.cast<Map<String, dynamic>>();
+  final res = await dio.get<dynamic>(ApiEndpoints.projectManagers);
+  final data = unwrapApiData(res.data);
+  if (data is List) {
+    return data.whereType<Map<String, dynamic>>().toList();
+  }
   if (data is Map && data['data'] is List) {
-    return (data['data'] as List).cast<Map<String, dynamic>>();
+    return (data['data'] as List).whereType<Map<String, dynamic>>().toList();
   }
   return [];
 });
@@ -93,7 +96,7 @@ final historyProjectsProvider =
 
       final matchCategory = category == null || p.category == category;
 
-      final matchYear = year == null || p.eventDate.year == year;
+      final matchYear = year == null || p.referenceDate.year == year;
       return isCompleted && matchSearch && matchCategory && matchYear;
     }).toList();
   });
@@ -104,13 +107,25 @@ class ProjectController extends StateNotifier<AsyncValue<void>> {
 
   final Ref _ref;
 
+  String get _errorText {
+    final err = state.error;
+    if (err == null) return 'Terjadi kesalahan.';
+    return err.toString().replaceFirst('Exception: ', '');
+  }
+
+  void _invalidateAll(String? id) {
+    _ref.invalidate(projectsProvider);
+    _ref.invalidate(allProjectsProvider);
+    _ref.invalidate(allHistoryProjectsProvider);
+    if (id != null) _ref.invalidate(projectDetailProvider(id));
+  }
+
   Future<bool> createProject(Project project) async {
     state = const AsyncValue.loading();
     try {
       await _ref.read(projectRepositoryProvider).createProject(project);
       state = const AsyncValue.data(null);
-      _ref.invalidate(projectsProvider); // Refresh otomatis
-      _ref.invalidate(allProjectsProvider);
+      _invalidateAll(null);
       return true;
     } catch (e, st) {
       state = AsyncValue.error(e, st);
@@ -118,13 +133,27 @@ class ProjectController extends StateNotifier<AsyncValue<void>> {
     }
   }
 
-  Future<bool> updateProject(Project project) async {
+  Future<bool> updateProject(Project project, {bool statusOnly = false}) async {
     state = const AsyncValue.loading();
     try {
-      await _ref.read(projectRepositoryProvider).updateProject(project);
+      await _ref
+          .read(projectRepositoryProvider)
+          .updateProject(project, statusOnly: statusOnly);
       state = const AsyncValue.data(null);
-      _ref.invalidate(projectsProvider);
-      _ref.invalidate(allProjectsProvider);
+      _invalidateAll(project.id);
+      return true;
+    } catch (e, st) {
+      state = AsyncValue.error(e, st);
+      return false;
+    }
+  }
+
+  Future<bool> completeProject(String id) async {
+    state = const AsyncValue.loading();
+    try {
+      await _ref.read(projectRepositoryProvider).completeProject(id);
+      state = const AsyncValue.data(null);
+      _invalidateAll(id);
       return true;
     } catch (e, st) {
       state = AsyncValue.error(e, st);
@@ -137,12 +166,13 @@ class ProjectController extends StateNotifier<AsyncValue<void>> {
     try {
       await _ref.read(projectRepositoryProvider).deleteProject(id);
       state = const AsyncValue.data(null);
-      _ref.invalidate(projectsProvider);
-      _ref.invalidate(allProjectsProvider);
+      _invalidateAll(id);
       return true;
     } catch (e, st) {
       state = AsyncValue.error(e, st);
       return false;
     }
   }
+
+  String get errorMessage => _errorText;
 }

@@ -10,13 +10,38 @@ class ProjectModel extends Project {
     required super.manager,
     super.projectManagerId,
     required super.contractValue,
-    required super.eventDate,
+    super.eventDate,
     super.startDate,
     super.endDate,
     super.venue,
     super.description,
+    super.clientType,
+    super.partnershipModel,
+    super.brief,
     required super.status,
   });
+
+  factory ProjectModel.fromProject(Project p) {
+    return ProjectModel(
+      id: p.id,
+      name: p.name,
+      category: p.category,
+      clientId: p.clientId,
+      clientName: p.clientName,
+      manager: p.manager,
+      projectManagerId: p.projectManagerId,
+      contractValue: p.contractValue,
+      eventDate: p.eventDate,
+      startDate: p.startDate,
+      endDate: p.endDate,
+      venue: p.venue,
+      description: p.description,
+      clientType: p.clientType,
+      partnershipModel: p.partnershipModel,
+      brief: p.brief,
+      status: p.status,
+    );
+  }
 
   factory ProjectModel.fromJson(Map<String, dynamic> json) {
     final rawStatus = (json['status'] ?? '').toString().toUpperCase();
@@ -33,6 +58,7 @@ class ProjectModel extends Project {
         status = ProjectStatus.completed;
         break;
       case 'ON_HOLD':
+      case 'ON HOLD':
         status = ProjectStatus.onHold;
         break;
       case 'CANCELLED':
@@ -51,7 +77,7 @@ class ProjectModel extends Project {
       category = ProjectCategory.corporateVideo;
     } else if (rawCat.contains('FILM')) {
       category = ProjectCategory.filmProduction;
-    } else if (rawCat.contains('WEDDING')) {
+    } else if (rawCat.contains('WEDDING') || rawCat.contains('WEDING')) {
       category = ProjectCategory.wedding;
     } else if (rawCat.contains('OTHER') ||
         rawCat.contains('CONTENT') ||
@@ -61,7 +87,7 @@ class ProjectModel extends Project {
       category = ProjectCategory.event;
     }
 
-    String clientId = (json['clientId'] ?? json['client_id'] ?? '').toString();
+    final clientId = (json['clientId'] ?? json['client_id'] ?? '').toString();
     String clientName = '-';
 
     if (json['client'] is Map) {
@@ -76,7 +102,10 @@ class ProjectModel extends Project {
     }
 
     String manager = '-';
-    String? pmId = json['projectManagerId'] ?? json['project_manager_id'];
+    final pmIdRaw = json['projectManagerId'] ?? json['project_manager_id'];
+    final pmId = pmIdRaw == null || pmIdRaw.toString().isEmpty
+        ? null
+        : pmIdRaw.toString();
     if (json['projectManager'] is Map &&
         json['projectManager']['name'] != null) {
       manager = json['projectManager']['name'].toString();
@@ -91,70 +120,90 @@ class ProjectModel extends Project {
             .toString()) ??
         0;
 
-    final startDate = json['startDate'] != null || json['start_date'] != null
-        ? DateTime.tryParse(
-            (json['startDate'] ?? json['start_date']).toString())
-        : null;
+    DateTime? parseDate(dynamic value) {
+      if (value == null) return null;
+      final s = value.toString();
+      if (s.isEmpty) return null;
+      return DateTime.tryParse(s)?.toLocal();
+    }
 
-    final endDate = json['endDate'] != null || json['end_date'] != null
-        ? DateTime.tryParse((json['endDate'] ?? json['end_date']).toString())
-        : null;
+    final startDate = parseDate(json['startDate'] ?? json['start_date']);
+    final endDate = parseDate(json['endDate'] ?? json['end_date']);
+    final eventDate = parseDate(json['eventDate'] ?? json['event_date']);
 
-    final eventDate = json['eventDate'] != null || json['event_date'] != null
-        ? DateTime.tryParse(
-                (json['eventDate'] ?? json['event_date']).toString()) ??
-            startDate ??
-            DateTime.now()
-        : (startDate ?? DateTime.now());
+    String? optString(dynamic value) {
+      if (value == null) return null;
+      final s = value.toString();
+      return s.isEmpty ? null : s;
+    }
 
     return ProjectModel(
-        id: json['id']?.toString() ?? '',
-        name: json['name'] ?? json['project_name'] ?? '',
-        category: category,
-        clientId: clientId,
-        clientName: clientName,
-        manager: manager,
-        projectManagerId: pmId,
-        contractValue: numVal.toInt(),
-        eventDate: eventDate,
-        startDate: startDate,
-        endDate: endDate,
-        venue: json['venue']?.toString(),
-        description: (json['description'] ?? json['generalBrief'])?.toString(),
-        status: status);
+      id: json['id']?.toString() ?? '',
+      name: json['name'] ?? json['project_name'] ?? '',
+      category: category,
+      clientId: clientId,
+      clientName: clientName,
+      manager: manager,
+      projectManagerId: pmId,
+      contractValue: numVal.toInt(),
+      eventDate: eventDate,
+      startDate: startDate,
+      endDate: endDate,
+      venue: optString(json['venue']),
+      description: optString(json['description'] ?? json['generalBrief']),
+      clientType: optString(json['clientType']),
+      partnershipModel: optString(json['partnershipModel']),
+      brief: optString(json['brief']),
+      status: status,
+    );
   }
+
+  static String _dateOnly(DateTime d) =>
+      '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 
   Map<String, dynamic> toCreateJson() {
     return {
       'name': name,
       'category': category.apiValue,
-      'clientId': clientId.isNotEmpty
-          ? clientId
-          : 'd290f1ee-6c54-4b01-90e6-d701748f0851',
+      'clientId': clientId,
       if (projectManagerId != null && projectManagerId!.isNotEmpty)
         'projectManagerId': projectManagerId,
       'contractValue': contractValue,
-      'eventDate': eventDate.toIso8601String().split('T').first,
-      if (startDate != null)
-        'startDate': startDate!.toIso8601String().split('T').first,
-      if (endDate != null)
-        'endDate': endDate!.toIso8601String().split('T').first,
+      if (eventDate != null) 'eventDate': _dateOnly(eventDate!),
+      if (startDate != null) 'startDate': _dateOnly(startDate!),
+      if (endDate != null) 'endDate': _dateOnly(endDate!),
       if (venue != null && venue!.isNotEmpty) 'venue': venue,
       if (description != null && description!.isNotEmpty)
         'description': description,
+      if (clientType != null && clientType!.isNotEmpty)
+        'clientType': clientType,
+      if (partnershipModel != null && partnershipModel!.isNotEmpty)
+        'partnershipModel': partnershipModel,
     };
   }
 
-  Map<String, dynamic> toUpdateJson() {
+  /// Payload update lengkap. Untuk proyek terkunci (COMPLETED/CANCELLED)
+  /// backend hanya menerima `status`.
+  Map<String, dynamic> toUpdateJson({bool statusOnly = false}) {
+    if (statusOnly) return {'status': status.apiValue};
     return {
       'name': name,
       'category': category.apiValue,
+      if (clientId.isNotEmpty) 'clientId': clientId,
+      if (projectManagerId != null && projectManagerId!.isNotEmpty)
+        'projectManagerId': projectManagerId,
       'contractValue': contractValue,
-      'eventDate': eventDate.toIso8601String().split('T').first,
-      'status': status.apiValue,
+      if (eventDate != null) 'eventDate': _dateOnly(eventDate!),
+      if (startDate != null) 'startDate': _dateOnly(startDate!),
+      if (endDate != null) 'endDate': _dateOnly(endDate!),
       if (venue != null && venue!.isNotEmpty) 'venue': venue,
       if (description != null && description!.isNotEmpty)
-        'description': description
+        'description': description,
+      if (clientType != null && clientType!.isNotEmpty)
+        'clientType': clientType,
+      if (partnershipModel != null && partnershipModel!.isNotEmpty)
+        'partnershipModel': partnershipModel,
+      'status': status.apiValue,
     };
   }
 
@@ -168,11 +217,14 @@ class ProjectModel extends Project {
       'manager': manager,
       'projectManagerId': projectManagerId,
       'contractValue': contractValue,
-      'eventDate': eventDate.toIso8601String(),
+      'eventDate': eventDate?.toIso8601String(),
       'startDate': startDate?.toIso8601String(),
       'endDate': endDate?.toIso8601String(),
       'venue': venue,
       'description': description,
+      'clientType': clientType,
+      'partnershipModel': partnershipModel,
+      'brief': brief,
       'status': status.apiValue,
     };
   }
