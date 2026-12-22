@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 
 import '../../../../core/network/api_endpoints.dart';
+import '../../../../core/network/api_response.dart';
 import '../../domain/entities/client.dart';
 import '../../domain/repositories/client_repository.dart';
 import 'client_model.dart';
@@ -13,10 +14,7 @@ class HttpClientRepository implements ClientRepository {
   @override
   Future<List<Client>> fetchClients({String query = ''}) async {
     try {
-      final response = await dio.get<dynamic>(
-        ApiEndpoints.clients,
-        queryParameters: query.trim().isNotEmpty ? {'search': query.trim()} : null,
-      );
+      final response = await dio.get<dynamic>(ApiEndpoints.clients);
       final data = response.data;
       List<dynamic> rawList = [];
       if (data is List) {
@@ -28,8 +26,10 @@ class HttpClientRepository implements ClientRepository {
           .map((e) => ClientModel.fromJson(e as Map<String, dynamic>))
           .toList();
     } on DioException catch (e) {
-      throw Exception(
-          'Gagal memuat data client: ${e.response?.statusMessage ?? e.message}');
+      throw Exception(extractApiErrorMessage(
+        e,
+        fallback: 'Gagal memuat data client.',
+      ));
     }
   }
 
@@ -46,8 +46,10 @@ class HttpClientRepository implements ClientRepository {
       );
       await dio.post(ApiEndpoints.clients, data: model.toPayload());
     } on DioException catch (e) {
-      throw Exception(
-          'Gagal menambah client: ${e.response?.data ?? e.message}');
+      throw Exception(extractApiErrorMessage(
+        e,
+        fallback: 'Gagal menambah client.',
+      ));
     }
   }
 
@@ -65,8 +67,10 @@ class HttpClientRepository implements ClientRepository {
       await dio.patch('${ApiEndpoints.clients}/${client.id}',
           data: model.toPayload());
     } on DioException catch (e) {
-      throw Exception(
-          'Gagal mengubah client: ${e.response?.data ?? e.message}');
+      throw Exception(extractApiErrorMessage(
+        e,
+        fallback: 'Gagal mengubah client.',
+      ));
     }
   }
 
@@ -75,8 +79,31 @@ class HttpClientRepository implements ClientRepository {
     try {
       await dio.delete('${ApiEndpoints.clients}/$id');
     } on DioException catch (e) {
-      throw Exception(
-          'Gagal menghapus client: ${e.response?.data ?? e.message}');
+      throw Exception(extractApiErrorMessage(
+        e,
+        fallback: 'Gagal menghapus client.',
+      ));
+    }
+  }
+
+  @override
+  Future<int> importClients(List<Map<String, dynamic>> items) async {
+    try {
+      final response = await dio.post<dynamic>(
+        ApiEndpoints.clientsImport,
+        data: {'items': items},
+      );
+      final raw = unwrapApiData(response.data);
+      if (raw is Map) {
+        final imported = raw['imported'];
+        if (imported is num) return imported.toInt();
+      }
+      return items.length;
+    } on DioException catch (e) {
+      throw Exception(extractApiErrorMessage(
+        e,
+        fallback: 'Gagal mengimpor client.',
+      ));
     }
   }
 }

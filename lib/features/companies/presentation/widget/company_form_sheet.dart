@@ -96,8 +96,11 @@ class _CompanyFormSheetState extends ConsumerState<CompanyFormSheet> {
         );
       } else {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Gagal menyimpan data perusahaan! Cek koneksi Anda.'),
+          SnackBar(
+            content: Text(
+              'Gagal menyimpan data perusahaan: ${controller.errorMessage}',
+            ),
+            backgroundColor: AppColors.danger,
           ),
         );
       }

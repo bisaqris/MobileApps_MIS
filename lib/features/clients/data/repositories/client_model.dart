@@ -18,17 +18,25 @@ class ClientModel extends Client {
       name: (json['name'] as String?) ?? '',
       email: (json['email'] as String?) ?? '',
       phone: (json['phone'] as String?) ?? '',
-      companyId: (json['companyClientId'] ?? json['company_client_id'] ?? company?['id'])?.toString(),
+      companyId: (json['companyClientId'] ??
+              json['company_client_id'] ??
+              company?['id'])
+          ?.toString(),
       companyName: (company?['name'] ?? json['companyName']) as String?,
       address: json['address'] as String?,
     );
   }
 
+  /// Sesuai `UpsertClientDto`: `companyClientId` dan `name` wajib; field
+  /// opsional yang kosong tidak dikirim agar tidak gagal validasi backend.
   Map<String, dynamic> toPayload() => {
-        'name': name,
-        'email': email,
-        'phone': phone,
-        if (companyId != null && companyId!.isNotEmpty) 'companyClientId': companyId,
-        if (address != null && address!.isNotEmpty) 'address': address,
+        'name': name.trim(),
+        if (companyId != null && companyId!.isNotEmpty)
+          'companyClientId': companyId,
+        if (email.trim().isEmpty) 'email': null else 'email': email.trim(),
+        if (phone.trim().isEmpty) 'phone': null else 'phone': phone.trim(),
+        'address': address == null || address!.trim().isEmpty
+            ? null
+            : address!.trim(),
       };
 }
