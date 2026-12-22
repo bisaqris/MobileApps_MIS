@@ -1,4 +1,5 @@
 import 'package:dio/dio.dart';
+import 'package:mis_app/core/network/api_response.dart';
 import 'package:mis_app/features/approvals/data/repositories/approval_model.dart';
 import 'package:mis_app/features/approvals/domain/entities/approval_item.dart';
 import 'package:mis_app/features/approvals/domain/repositories/approval_repository.dart';
@@ -12,7 +13,16 @@ class HttpApprovalRepository implements ApprovalRepository {
   Future<List<ApprovalItem>> fetchApprovals(
       {String query = '', ApprovalStatus? status}) async {
     try {
-      final response = await dio.get<dynamic>('/production-costs/applications');
+      // `GET /production-costs/applications` menerima query `status` dan
+      // `search`; filter tetap dilakukan juga di sisi aplikasi agar hasil
+      // konsisten saat backend mengabaikan salah satu parameter.
+      final response = await dio.get<dynamic>(
+        '/production-costs/applications',
+        queryParameters: {
+          if (status != null) 'status': status.apiValue,
+          if (query.trim().isNotEmpty) 'search': query.trim(),
+        },
+      );
       final data = response.data;
       List<dynamic> list = [];
 
@@ -30,30 +40,29 @@ class HttpApprovalRepository implements ApprovalRepository {
       return items.where((item) {
         final matchQuery = q.isEmpty ||
             item.projectName.toLowerCase().contains(q) ||
-            item.category.toLowerCase().contains(q);
+            item.category.toLowerCase().contains(q) ||
+            item.description.toLowerCase().contains(q) ||
+            item.executorName.toLowerCase().contains(q);
         final matchStatus = status == null || item.status == status;
         return matchQuery && matchStatus;
       }).toList();
     } on DioException catch (e) {
-      throw Exception(
-          'Gagal memuat daftar approval: ${e.response?.statusMessage ?? e.message}');
+      throw Exception(extractApiErrorMessage(
+        e,
+        fallback: 'Gagal memuat daftar approval.',
+      ));
     }
   }
 
   @override
   Future<ApprovalItem> getApprovalById(String id) async {
-    try {
-      final response = await dio.get<dynamic>('/production-costs/$id');
-      final data = response.data;
-      if (data is Map<String, dynamic>) {
-        final itemData = data.containsKey('data') ? data['data'] : data;
-        return ApprovalModel.fromJson(itemData as Map<String, dynamic>);
-      }
-      throw Exception('Format data approval tidak valid.');
-    } on DioException catch (e) {
-      throw Exception(
-          'Gagal memuat detail approval: ${e.response?.statusMessage ?? e.message}');
+    // Backend tidak menyediakan `GET /production-costs/:id`; ambil dari daftar
+    // aplikasi yang memang memuat seluruh field pengajuan.
+    final items = await fetchApprovals();
+    for (final item in items) {
+      if (item.id == id) return item;
     }
+    throw Exception('Data pengajuan biaya tidak ditemukan.');
   }
 
   @override
@@ -61,19 +70,23 @@ class HttpApprovalRepository implements ApprovalRepository {
     try {
       await dio.patch('/production-costs/$id/approve');
     } on DioException catch (e) {
-      throw Exception(
-          'Gagal menyetujui pengajuan: ${e.response?.data ?? e.message}');
+      throw Exception(extractApiErrorMessage(
+        e,
+        fallback: 'Gagal menyetujui pengajuan.',
+      ));
     }
   }
 
   @override
   Future<void> rejectCost(String id, String note) async {
     try {
-      await dio
-          .patch('/production-costs/$id/reject', data: {'rejectionNote': note});
+      await dio.patch('/production-costs/$id/reject',
+          data: {'rejectionNote': note});
     } on DioException catch (e) {
-      throw Exception(
-          'Gagal menolak pengajuan: ${e.response?.data ?? e.message}');
+      throw Exception(extractApiErrorMessage(
+        e,
+        fallback: 'Gagal menolak pengajuan.',
+      ));
     }
   }
 }

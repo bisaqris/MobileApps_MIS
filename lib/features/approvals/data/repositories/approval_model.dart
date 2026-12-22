@@ -10,11 +10,30 @@ class ApprovalModel extends ApprovalItem {
     required super.executorName,
     required super.unitPrice,
     required super.quantity,
+    super.frequency,
+    super.period,
     required super.amount,
     required super.status,
     super.rejectionNote,
+    super.statusNote,
+    super.submittedAt,
+    super.approvedAt,
+    super.approvedByName,
     required super.createdAt,
   });
+
+  static DateTime? _parseDate(dynamic value) {
+    if (value == null) return null;
+    final s = value.toString();
+    if (s.isEmpty) return null;
+    return DateTime.tryParse(s)?.toLocal();
+  }
+
+  static String? _optString(dynamic value) {
+    if (value == null) return null;
+    final s = value.toString().trim();
+    return s.isEmpty ? null : s;
+  }
 
   factory ApprovalModel.fromJson(Map<String, dynamic> json) {
     final rawStatus = (json['status'] ?? '').toString().toUpperCase();
@@ -45,28 +64,39 @@ class ApprovalModel extends ApprovalItem {
                 ?.toInt() ??
             0;
     final quantity = int.tryParse((json['quantity'] ?? 1).toString()) ?? 1;
+    final frequency = int.tryParse((json['frequency'] ?? 1).toString()) ?? 1;
     final amount = num.tryParse((json['amount'] ?? 0).toString())?.toInt() ??
-        (unitPrice * quantity);
+        (unitPrice * quantity * frequency);
 
-    final createdAt = json['createdAt'] != null || json['created_at'] != null
-        ? DateTime.tryParse(
-                (json['createdAt'] ?? json['created_at']).toString()) ??
-            DateTime.now()
-        : DateTime.now();
+    final createdAt = _parseDate(json['createdAt'] ?? json['created_at']) ??
+        DateTime.now();
+
+    String? approvedByName;
+    if (json['approvedBy'] is Map && json['approvedBy']['name'] != null) {
+      approvedByName = json['approvedBy']['name'].toString();
+    }
 
     return ApprovalModel(
-        id: json['id']?.toString() ?? '',
-        projectId: json['projectId'] ?? json['project_id'] ?? '',
-        projectName: projectName,
-        category: json['category']?.toString() ?? 'Production Cost',
-        description: json['description']?.toString() ?? '',
-        executorName: json['executorName'] ?? json['executor_name'] ?? '-',
-        unitPrice: unitPrice,
-        quantity: quantity,
-        amount: amount,
-        status: status,
-        rejectionNote: json['rejectionNote'] ?? json['rejection_note'],
-        createdAt: createdAt);
+      id: json['id']?.toString() ?? '',
+      projectId: (json['projectId'] ?? json['project_id'] ?? '').toString(),
+      projectName: projectName,
+      category: json['category']?.toString() ?? 'Production Cost',
+      description: json['description']?.toString() ?? '',
+      executorName:
+          (json['executorName'] ?? json['executor_name'])?.toString() ?? '-',
+      unitPrice: unitPrice,
+      quantity: quantity,
+      frequency: frequency,
+      period: _optString(json['period']),
+      amount: amount,
+      status: status,
+      rejectionNote: _optString(json['rejectionNote'] ?? json['rejection_note']),
+      statusNote: _optString(json['statusNote'] ?? json['status_note']),
+      submittedAt: _parseDate(json['submittedAt'] ?? json['submitted_at']),
+      approvedAt: _parseDate(json['approvedAt'] ?? json['approved_at']),
+      approvedByName: approvedByName,
+      createdAt: createdAt,
+    );
   }
 
   Map<String, dynamic> toJson() {
@@ -79,9 +109,14 @@ class ApprovalModel extends ApprovalItem {
       'executorName': executorName,
       'unitPrice': unitPrice,
       'quantity': quantity,
+      'frequency': frequency,
+      'period': period,
       'amount': amount,
       'status': status.apiValue,
       'rejectionNote': rejectionNote,
+      'statusNote': statusNote,
+      'submittedAt': submittedAt?.toIso8601String(),
+      'approvedAt': approvedAt?.toIso8601String(),
       'createdAt': createdAt.toIso8601String(),
     };
   }

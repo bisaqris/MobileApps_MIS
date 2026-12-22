@@ -36,9 +36,15 @@ class ApprovalItem extends Equatable {
     required this.executorName,
     required this.unitPrice,
     required this.quantity,
+    this.frequency = 1,
+    this.period,
     required this.amount,
     required this.status,
     this.rejectionNote,
+    this.statusNote,
+    this.submittedAt,
+    this.approvedAt,
+    this.approvedByName,
     required this.createdAt,
   });
 
@@ -50,9 +56,15 @@ class ApprovalItem extends Equatable {
   final String executorName;
   final int unitPrice;
   final int quantity;
+  final int frequency;
+  final String? period;
   final int amount;
   final ApprovalStatus status;
   final String? rejectionNote;
+  final String? statusNote;
+  final DateTime? submittedAt;
+  final DateTime? approvedAt;
+  final String? approvedByName;
   final DateTime createdAt;
 
   @override
@@ -65,9 +77,15 @@ class ApprovalItem extends Equatable {
         executorName,
         unitPrice,
         quantity,
+        frequency,
+        period,
         amount,
         status,
         rejectionNote,
-        createdAt
+        statusNote,
+        submittedAt,
+        approvedAt,
+        approvedByName,
+        createdAt,
       ];
 }
