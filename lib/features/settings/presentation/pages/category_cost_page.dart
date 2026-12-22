@@ -3,22 +3,31 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:iconsax_flutter/iconsax_flutter.dart';
 
+import '../../../../core/auth/access.dart';
 import '../../../../core/network/api_endpoints.dart';
 import '../../../../core/network/api_response.dart';
 import '../../../../core/network/dio_client.dart';
 import '../../../../core/responsive/breakpoints.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../../auth/presentation/providers/auth_notifier.dart';
 
 final costCategoriesProvider =
     FutureProvider.autoDispose<List<Map<String, dynamic>>>((ref) async {
   final dio = ref.watch(dioProvider);
-  final res = await dio.get<dynamic>(ApiEndpoints.costCategories);
-  final data = res.data;
-  if (data is List) return data.cast<Map<String, dynamic>>();
-  if (data is Map && data['data'] is List) {
-    return (data['data'] as List).cast<Map<String, dynamic>>();
+  try {
+    final res = await dio.get<dynamic>(ApiEndpoints.costCategories);
+    final data = res.data;
+    if (data is List) return data.cast<Map<String, dynamic>>();
+    if (data is Map && data['data'] is List) {
+      return (data['data'] as List).cast<Map<String, dynamic>>();
+    }
+    return [];
+  } on DioException catch (e) {
+    throw Exception(extractApiErrorMessage(
+      e,
+      fallback: 'Gagal memuat category cost.',
+    ));
   }
-  return [];
 });
 
 class CategoryCostPage extends ConsumerWidget {
@@ -27,6 +36,8 @@ class CategoryCostPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final asyncCategories = ref.watch(costCategoriesProvider);
+    final role = ref.watch(authProvider).user?.role;
+    final canWrite = Access.canWriteCategoryCost(role);
     final pad = context.pagePadding;
 
     return RefreshIndicator(
@@ -43,17 +54,21 @@ class CategoryCostPage extends ConsumerWidget {
                   'Category Cost',
                   style: Theme.of(context).textTheme.headlineMedium,
                 ),
-                FilledButton.icon(
-                  onPressed: () => _showForm(context, ref),
-                  icon: const Icon(Iconsax.add, size: 18),
-                  label: const Text('Tambah Kategori Biaya'),
-                ),
+                if (canWrite)
+                  FilledButton.icon(
+                    onPressed: () => _showForm(context, ref),
+                    icon: const Icon(Iconsax.add, size: 18),
+                    label: const Text('Tambah Kategori Biaya'),
+                  ),
               ],
             ),
             const SizedBox(height: 16),
             asyncCategories.when(
               loading: () => const Center(child: CircularProgressIndicator()),
-              error: (e, _) => Text('Gagal memuat category cost: $e'),
+              error: (e, _) => Text(
+                e.toString().replaceFirst('Exception: ', ''),
+                style: const TextStyle(color: AppColors.danger),
+              ),
               data: (items) {
                 if (items.isEmpty) {
                   return const Center(
@@ -82,30 +97,27 @@ class CategoryCostPage extends ConsumerWidget {
                               fontWeight: FontWeight.w500,
                             ),
                           ),
-                          trailing: IconButton(
-                            icon: const Icon(Iconsax.trash,
-                                color: AppColors.danger, size: 20),
-                            onPressed: () async {
-                              final dio = ref.read(dioProvider);
-                              try {
-                                await dio.delete(ApiEndpoints.costCategoryById(
-                                    '${item['id']}'));
-                                ref.invalidate(costCategoriesProvider);
-                              } on DioException catch (e) {
-                                if (context.mounted) {
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    SnackBar(
-                                      content: Text(extractApiErrorMessage(
-                                        e,
-                                        fallback:
-                                            'Gagal menghapus kategori biaya.',
-                                      )),
+                          trailing: canWrite
+                              ? Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    IconButton(
+                                      tooltip: 'Edit',
+                                      icon: const Icon(Iconsax.edit_2,
+                                          color: AppColors.gray500, size: 20),
+                                      onPressed: () =>
+                                          _showForm(context, ref, item: item),
                                     ),
-                                  );
-                                }
-                              }
-                            },
-                          ),
+                                    IconButton(
+                                      tooltip: 'Hapus',
+                                      icon: const Icon(Iconsax.trash,
+                                          color: AppColors.danger, size: 20),
+                                      onPressed: () =>
+                                          _confirmDelete(context, ref, item),
+                                    ),
+                                  ],
+                                )
+                              : null,
                         ),
                       ),
                   ],
@@ -118,10 +130,51 @@ class CategoryCostPage extends ConsumerWidget {
     );
   }
 
-  Future<void> _showForm(BuildContext context, WidgetRef ref) async {
-    final nameCtrl = TextEditingController();
+  Future<void> _confirmDelete(
+      BuildContext context, WidgetRef ref, Map<String, dynamic> item) async {
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Hapus Kategori Biaya'),
+        content:
+            Text('Yakin ingin menghapus kategori "${item['name'] ?? '-'}"?'),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Batal')),
+          FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Hapus')),
+        ],
+      ),
+    );
+    if (confirm != true) return;
+    final dio = ref.read(dioProvider);
+    try {
+      await dio.delete(ApiEndpoints.costCategoryById('${item['id']}'));
+      ref.invalidate(costCategoriesProvider);
+    } on DioException catch (e) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(extractApiErrorMessage(
+              e,
+              fallback: 'Gagal menghapus kategori biaya.',
+            )),
+            backgroundColor: AppColors.danger,
+          ),
+        );
+      }
+    }
+  }
+
+  Future<void> _showForm(BuildContext context, WidgetRef ref,
+      {Map<String, dynamic>? item}) async {
+    final isEdit = item != null;
+    final nameCtrl =
+        TextEditingController(text: item?['name']?.toString() ?? '');
     final formKey = GlobalKey<FormState>();
-    var isActive = true;
+    var isActive = item?['isActive'] != false;
     var saving = false;
 
     await showModalBottomSheet<void>(
@@ -141,7 +194,7 @@ class CategoryCostPage extends ConsumerWidget {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text('Tambah Category Cost',
+                Text(isEdit ? 'Edit Category Cost' : 'Tambah Category Cost',
                     style: Theme.of(ctx).textTheme.titleLarge),
                 const SizedBox(height: 16),
                 TextFormField(
@@ -171,10 +224,19 @@ class CategoryCostPage extends ConsumerWidget {
                           setModalState(() => saving = true);
                           final dio = ref.read(dioProvider);
                           try {
-                            await dio.post(ApiEndpoints.costCategories, data: {
+                            final payload = {
                               'name': nameCtrl.text.trim(),
                               'isActive': isActive,
-                            });
+                            };
+                            if (isEdit) {
+                              await dio.patch(
+                                ApiEndpoints.costCategoryById('${item['id']}'),
+                                data: payload,
+                              );
+                            } else {
+                              await dio.post(ApiEndpoints.costCategories,
+                                  data: payload);
+                            }
                             ref.invalidate(costCategoriesProvider);
                             if (ctx.mounted) Navigator.pop(ctx);
                           } on DioException catch (e) {
