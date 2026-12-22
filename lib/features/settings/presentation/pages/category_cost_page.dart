@@ -1,7 +1,10 @@
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:iconsax_flutter/iconsax_flutter.dart';
 
+import '../../../../core/network/api_endpoints.dart';
+import '../../../../core/network/api_response.dart';
 import '../../../../core/network/dio_client.dart';
 import '../../../../core/responsive/breakpoints.dart';
 import '../../../../core/theme/app_colors.dart';
@@ -9,7 +12,7 @@ import '../../../../core/theme/app_colors.dart';
 final costCategoriesProvider =
     FutureProvider.autoDispose<List<Map<String, dynamic>>>((ref) async {
   final dio = ref.watch(dioProvider);
-  final res = await dio.get<dynamic>('/cost-categories');
+  final res = await dio.get<dynamic>(ApiEndpoints.costCategories);
   final data = res.data;
   if (data is List) return data.cast<Map<String, dynamic>>();
   if (data is Map && data['data'] is List) {
@@ -70,17 +73,37 @@ class CategoryCostPage extends ConsumerWidget {
                             '${item['name'] ?? '-'}',
                             style: const TextStyle(fontWeight: FontWeight.w600),
                           ),
-                          subtitle: item['description'] != null
-                              ? Text('${item['description']}')
-                              : null,
+                          subtitle: Text(
+                            item['isActive'] == false ? 'Nonaktif' : 'Aktif',
+                            style: TextStyle(
+                              color: item['isActive'] == false
+                                  ? AppColors.danger
+                                  : AppColors.primary,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
                           trailing: IconButton(
                             icon: const Icon(Iconsax.trash,
                                 color: AppColors.danger, size: 20),
                             onPressed: () async {
                               final dio = ref.read(dioProvider);
-                              await dio.delete(
-                                  '/cost-categories/${item['id']}');
-                              ref.invalidate(costCategoriesProvider);
+                              try {
+                                await dio.delete(ApiEndpoints.costCategoryById(
+                                    '${item['id']}'));
+                                ref.invalidate(costCategoriesProvider);
+                              } on DioException catch (e) {
+                                if (context.mounted) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(
+                                      content: Text(extractApiErrorMessage(
+                                        e,
+                                        fallback:
+                                            'Gagal menghapus kategori biaya.',
+                                      )),
+                                    ),
+                                  );
+                                }
+                              }
                             },
                           ),
                         ),
@@ -97,55 +120,100 @@ class CategoryCostPage extends ConsumerWidget {
 
   Future<void> _showForm(BuildContext context, WidgetRef ref) async {
     final nameCtrl = TextEditingController();
-    final descCtrl = TextEditingController();
     final formKey = GlobalKey<FormState>();
+    var isActive = true;
+    var saving = false;
 
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      builder: (ctx) => Padding(
-        padding: EdgeInsets.only(
-          top: 24,
-          left: 20,
-          right: 20,
-          bottom: MediaQuery.of(ctx).viewInsets.bottom + 24,
-        ),
-        child: Form(
-          key: formKey,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text('Tambah Category Cost',
-                  style: Theme.of(ctx).textTheme.titleLarge),
-              const SizedBox(height: 16),
-              TextFormField(
-                controller: nameCtrl,
-                decoration: const InputDecoration(labelText: 'Nama Kategori'),
-                validator: (v) =>
-                    v == null || v.trim().isEmpty ? 'Wajib diisi' : null,
-              ),
-              const SizedBox(height: 12),
-              TextFormField(
-                controller: descCtrl,
-                decoration: const InputDecoration(labelText: 'Deskripsi'),
-              ),
-              const SizedBox(height: 20),
-              FilledButton(
-                onPressed: () async {
-                  if (!formKey.currentState!.validate()) return;
-                  final dio = ref.read(dioProvider);
-                  await dio.post('/cost-categories', data: {
-                    'name': nameCtrl.text.trim(),
-                    if (descCtrl.text.trim().isNotEmpty)
-                      'description': descCtrl.text.trim(),
-                  });
-                  ref.invalidate(costCategoriesProvider);
-                  if (ctx.mounted) Navigator.pop(ctx);
-                },
-                child: const Text('Simpan'),
-              ),
-            ],
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setModalState) => Padding(
+          padding: EdgeInsets.only(
+            top: 24,
+            left: 20,
+            right: 20,
+            bottom: MediaQuery.of(ctx).viewInsets.bottom + 24,
+          ),
+          child: Form(
+            key: formKey,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text('Tambah Category Cost',
+                    style: Theme.of(ctx).textTheme.titleLarge),
+                const SizedBox(height: 16),
+                TextFormField(
+                  controller: nameCtrl,
+                  decoration: const InputDecoration(labelText: 'Nama Kategori'),
+                  validator: (v) {
+                    final value = (v ?? '').trim();
+                    if (value.isEmpty) return 'Wajib diisi';
+                    if (value.length < 2) return 'Minimal 2 karakter';
+                    if (value.length > 120) return 'Maksimal 120 karakter';
+                    return null;
+                  },
+                ),
+                const SizedBox(height: 8),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Kategori Aktif'),
+                  value: isActive,
+                  onChanged: (v) => setModalState(() => isActive = v),
+                ),
+                const SizedBox(height: 12),
+                FilledButton(
+                  onPressed: saving
+                      ? null
+                      : () async {
+                          if (!formKey.currentState!.validate()) return;
+                          setModalState(() => saving = true);
+                          final dio = ref.read(dioProvider);
+                          try {
+                            await dio.post(ApiEndpoints.costCategories, data: {
+                              'name': nameCtrl.text.trim(),
+                              'isActive': isActive,
+                            });
+                            ref.invalidate(costCategoriesProvider);
+                            if (ctx.mounted) Navigator.pop(ctx);
+                          } on DioException catch (e) {
+                            if (ctx.mounted) {
+                              setModalState(() => saving = false);
+                              ScaffoldMessenger.of(ctx).showSnackBar(
+                                SnackBar(
+                                  content: Text(extractApiErrorMessage(
+                                    e,
+                                    fallback: 'Gagal menyimpan kategori biaya.',
+                                  )),
+                                ),
+                              );
+                            }
+                          } catch (_) {
+                            if (ctx.mounted) {
+                              setModalState(() => saving = false);
+                              ScaffoldMessenger.of(ctx).showSnackBar(
+                                const SnackBar(
+                                  content:
+                                      Text('Gagal menyimpan kategori biaya.'),
+                                ),
+                              );
+                            }
+                          }
+                        },
+                  child: saving
+                      ? const SizedBox(
+                          height: 18,
+                          width: 18,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Colors.white,
+                          ),
+                        )
+                      : const Text('Simpan'),
+                ),
+              ],
+            ),
           ),
         ),
       ),
