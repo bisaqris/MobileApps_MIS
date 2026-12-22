@@ -1,6 +1,9 @@
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/network/api_endpoints.dart';
+import '../../../../core/network/api_response.dart';
 import '../../../../core/network/dio_client.dart';
 import '../../../../core/responsive/breakpoints.dart';
 import '../../../../core/theme/app_colors.dart';
@@ -8,7 +11,7 @@ import '../../../../core/theme/app_colors.dart';
 final invoiceSettingProvider =
     FutureProvider.autoDispose<Map<String, dynamic>>((ref) async {
   final dio = ref.watch(dioProvider);
-  final res = await dio.get<dynamic>('/settings/invoice');
+  final res = await dio.get<dynamic>(ApiEndpoints.invoiceSettings);
   final data = res.data;
   if (data is Map<String, dynamic>) {
     return (data['data'] as Map<String, dynamic>?) ?? data;
@@ -60,10 +63,22 @@ class _InvoiceSettingPageState extends ConsumerState<InvoiceSettingPage> {
             error: (e, _) => Text('Gagal memuat pengaturan invoice: $e'),
             data: (data) {
               if (!_initialized) {
-                _bankNameCtrl.text = '${data['bankName'] ?? ''}';
-                _accountNoCtrl.text = '${data['bankAccountNo'] ?? ''}';
-                _accountNameCtrl.text = '${data['bankAccountName'] ?? ''}';
-                _pphCtrl.text = '${data['pphPercentage'] ?? '2'}';
+                final rawAccounts = data['bankAccounts'];
+                final firstAccount = rawAccounts is List &&
+                        rawAccounts.isNotEmpty &&
+                        rawAccounts.first is Map
+                    ? Map<String, dynamic>.from(rawAccounts.first as Map)
+                    : const <String, dynamic>{};
+                _bankNameCtrl.text = '${firstAccount['bankName'] ?? ''}';
+                _accountNoCtrl.text = '${firstAccount['accountNumber'] ?? ''}';
+                _accountNameCtrl.text =
+                    '${firstAccount['accountHolder'] ?? ''}';
+                final pph = data['pphPercent'];
+                _pphCtrl.text = pph == null
+                    ? '2'
+                    : (pph is num && pph % 1 == 0
+                        ? pph.toInt().toString()
+                        : pph.toString());
                 _initialized = true;
               }
               return Container(
@@ -89,8 +104,7 @@ class _InvoiceSettingPageState extends ConsumerState<InvoiceSettingPage> {
                     const SizedBox(height: 12),
                     TextField(
                       controller: _accountNameCtrl,
-                      decoration:
-                          const InputDecoration(labelText: 'Atas Nama'),
+                      decoration: const InputDecoration(labelText: 'Atas Nama'),
                     ),
                     const SizedBox(height: 12),
                     TextField(
@@ -104,22 +118,101 @@ class _InvoiceSettingPageState extends ConsumerState<InvoiceSettingPage> {
                       onPressed: _saving
                           ? null
                           : () async {
+                              final bankName = _bankNameCtrl.text.trim();
+                              final accountNo = _accountNoCtrl.text.trim();
+                              final accountName = _accountNameCtrl.text.trim();
+                              final hasBankInput = bankName.isNotEmpty ||
+                                  accountNo.isNotEmpty ||
+                                  accountName.isNotEmpty;
+                              if (hasBankInput &&
+                                  (bankName.isEmpty ||
+                                      accountNo.isEmpty ||
+                                      accountName.isEmpty)) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(
+                                    content: Text(
+                                      'Lengkapi nama bank, no. rekening, dan atas nama.',
+                                    ),
+                                  ),
+                                );
+                                return;
+                              }
+
+                              final existing = ref
+                                      .read(invoiceSettingProvider)
+                                      .valueOrNull ??
+                                  const <String, dynamic>{};
+                              final existingAccounts = <Map<String, dynamic>>[];
+                              final rawAccounts = existing['bankAccounts'];
+                              if (rawAccounts is List) {
+                                for (final acc in rawAccounts) {
+                                  if (acc is Map) {
+                                    existingAccounts
+                                        .add(Map<String, dynamic>.from(acc));
+                                  }
+                                }
+                              }
+
+                              final payload = <String, dynamic>{
+                                'pphPercent':
+                                    (num.tryParse(_pphCtrl.text.trim()) ?? 2)
+                                        .clamp(0, 100),
+                              };
+
+                              if (hasBankInput || existingAccounts.isNotEmpty) {
+                                final List<Map<String, dynamic>> accounts;
+                                if (hasBankInput) {
+                                  accounts = [
+                                    <String, dynamic>{
+                                      if (existingAccounts.isNotEmpty &&
+                                          existingAccounts.first['id'] != null)
+                                        'id': existingAccounts.first['id'],
+                                      'bankName': bankName,
+                                      'accountHolder': accountName,
+                                      'accountNumber': accountNo,
+                                    },
+                                    ...existingAccounts.skip(1),
+                                  ];
+                                } else {
+                                  // Semua kolom bank dikosongkan: hapus rekening
+                                  // utama, rekening lain tetap dipertahankan.
+                                  accounts = existingAccounts.skip(1).toList();
+                                }
+                                payload['bankAccounts'] = accounts;
+                              }
+
                               setState(() => _saving = true);
                               try {
                                 final dio = ref.read(dioProvider);
-                                await dio.patch('/settings/invoice', data: {
-                                  'bankName': _bankNameCtrl.text.trim(),
-                                  'bankAccountNo': _accountNoCtrl.text.trim(),
-                                  'bankAccountName':
-                                      _accountNameCtrl.text.trim(),
-                                  'pphPercentage':
-                                      num.tryParse(_pphCtrl.text.trim()) ?? 2,
-                                });
+                                await dio.patch(ApiEndpoints.invoiceSettings,
+                                    data: payload);
+                                ref.invalidate(invoiceSettingProvider);
                                 if (context.mounted) {
                                   ScaffoldMessenger.of(context).showSnackBar(
                                     const SnackBar(
                                       content: Text(
                                           'Pengaturan invoice berhasil disimpan!'),
+                                    ),
+                                  );
+                                }
+                              } on DioException catch (e) {
+                                if (context.mounted) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(
+                                      content: Text(extractApiErrorMessage(
+                                        e,
+                                        fallback:
+                                            'Gagal menyimpan pengaturan invoice.',
+                                      )),
+                                    ),
+                                  );
+                                }
+                              } catch (_) {
+                                if (context.mounted) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    const SnackBar(
+                                      content: Text(
+                                          'Gagal menyimpan pengaturan invoice.'),
                                     ),
                                   );
                                 }
