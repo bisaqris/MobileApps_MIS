@@ -3,6 +3,7 @@ import 'package:mis_app/core/network/dio_client.dart';
 import 'package:mis_app/features/approvals/data/repositories/http_approval_repository.dart';
 import 'package:mis_app/features/approvals/data/repositories/mock_approval_repository.dart';
 import 'package:mis_app/features/approvals/domain/entities/approval_item.dart';
+import 'package:mis_app/features/approvals/domain/entities/cost_review.dart';
 import 'package:mis_app/features/approvals/domain/repositories/approval_repository.dart';
 
 const bool _useMockData = false;
@@ -28,6 +29,11 @@ final approvalsProvider = FutureProvider.autoDispose<List<ApprovalItem>>((ref) {
       .fetchApprovals(query: query, status: status);
 });
 
+final costReviewProvider =
+    FutureProvider.autoDispose.family<CostReview, String>((ref, id) {
+  return ref.watch(approvalRepositoryProvider).fetchReview(id);
+});
+
 final approvalControllerProvider =
     StateNotifierProvider<ApprovalController, AsyncValue<void>>((ref) {
   return ApprovalController(ref);
@@ -38,10 +44,18 @@ class ApprovalController extends StateNotifier<AsyncValue<void>> {
 
   final Ref _ref;
 
-  Future<bool> approveCost(String id) async {
+  String get errorMessage {
+    final err = state.error;
+    if (err == null) return 'Terjadi kesalahan.';
+    return err.toString().replaceFirst('Exception: ', '');
+  }
+
+  Future<bool> approveCost(String id, {String? note}) async {
     state = const AsyncValue.loading();
     try {
-      await _ref.read(approvalRepositoryProvider).approveCost(id);
+      await _ref
+          .read(approvalRepositoryProvider)
+          .approveCost(id, note: note);
       state = const AsyncValue.data(null);
       _ref.invalidate(approvalsProvider);
       return true;

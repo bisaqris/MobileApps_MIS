@@ -96,27 +96,104 @@ class _ProjectDetailContent extends ConsumerWidget {
     }
   }
 
+  // Role-based access helpers
+  bool _canWriteProductionCost(dynamic role) =>
+      role is! UserRole ? false : [
+        UserRole.director,
+        UserRole.finance,
+        UserRole.projectManager,
+      ].contains(role);
+  bool _canWriteTask(dynamic role) =>
+      role is! UserRole ? false : [
+        UserRole.director,
+        UserRole.finance,
+        UserRole.projectManager,
+      ].contains(role);
+  bool _canUpdateTaskProgress(dynamic role) =>
+      role is! UserRole ? false : [
+        UserRole.director,
+        UserRole.projectManager,
+        UserRole.production,
+      ].contains(role);
+  bool _canWriteProjectMember(dynamic role) =>
+      role is! UserRole ? false : [
+        UserRole.director,
+        UserRole.finance,
+        UserRole.projectManager,
+      ].contains(role);
+  bool _canWriteProjectLink(dynamic role) =>
+      role is! UserRole ? false : [
+        UserRole.director,
+        UserRole.finance,
+        UserRole.projectManager,
+      ].contains(role);
+  bool _canWriteProjectProgress(dynamic role) =>
+      role is! UserRole ? false : [
+        UserRole.director,
+        UserRole.projectManager,
+        UserRole.production,
+      ].contains(role);
+  bool _canDeleteProjectProgress(dynamic role) =>
+      role is! UserRole ? false : [
+        UserRole.director,
+        UserRole.projectManager,
+      ].contains(role);
+  bool _canWriteQuotation(dynamic role) =>
+      role is! UserRole ? false : [
+        UserRole.director,
+        UserRole.finance,
+      ].contains(role);
+  bool _canWriteInvoice(dynamic role) =>
+      role is! UserRole ? false : [
+        UserRole.director,
+        UserRole.finance,
+      ].contains(role);
+  bool _canWritePayment(dynamic role) =>
+      role is! UserRole ? false : [
+        UserRole.director,
+        UserRole.finance,
+      ].contains(role);
+  bool _isFinancial(dynamic role) =>
+      role is! UserRole ? false : [
+        UserRole.director,
+        UserRole.finance,
+        UserRole.sales,
+      ].contains(role);
+  bool _isDirector(dynamic role) =>
+      role is! UserRole ? false : role == UserRole.director;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final role = ref.watch(authProvider).user?.role;
-    final isFinancial = role == UserRole.director ||
-        role == UserRole.finance ||
-        role == UserRole.sales;
-    final showCostTab = isFinancial || role == UserRole.projectManager;
+    final isFinancial = _isFinancial(role);
 
-    final tabs = <Tab>[
-      const Tab(text: 'Project Info'),
-      if (showCostTab)
-        Tab(text: isFinancial ? 'Payment Status' : 'Production Cost'),
-      const Tab(text: 'Production Task'),
-    ];
+    // Bangun daftar tab berdasarkan role
+    final tabs = <Tab>[];
+    final views = <Widget>[];
 
-    final views = <Widget>[
-      _OverviewTab(project: project),
-      if (showCostTab)
-        _PaymentAndCostTab(projectId: project.id, isFinancial: isFinancial),
-      _ProductionTaskTab(projectId: project.id),
-    ];
+    // Tab 1: Project Info (selalu)
+    tabs.add(const Tab(text: 'Project Info'));
+    views.add(_OverviewTab(project: project));
+
+    // Tab 2: Production Cost / Payment (financial role + PM)
+    if (isFinancial || role == UserRole.projectManager) {
+      tabs.add(const Tab(text: 'Production Cost'));
+      views.add(_PaymentAndCostTab(projectId: project.id, isFinancial: isFinancial));
+    }
+    // Jika bukan financial tapi PM, tampilkan ringkas saja
+    if (role == UserRole.projectManager && !isFinancial) {
+      tabs.add(const Tab(text: 'Production Cost'));
+      views.add(_ProductionCostSummaryTab(projectId: project.id));
+    }
+
+    // Tab 3: Production Task (bisa akses PM/Finance/Direktur/Produksi)
+    if (_canWriteTask(role) || role == UserRole.production) {
+      tabs.add(const Tab(text: 'Production Task'));
+      views.add(_ProductionTaskTab(projectId: project.id, canUpdateProgress: _canUpdateTaskProgress(role)));
+    } else {
+      tabs.add(const Tab(text: 'Production Task'));
+      views.add(_TaskSummaryTab(projectId: project.id, role: role));
+    }
 
     return DefaultTabController(
       length: tabs.length,
@@ -313,8 +390,10 @@ class _OverviewTab extends StatelessWidget {
                 _buildInfoRow(
                     icon: Iconsax.calendar_1,
                     label: 'Event Date',
-                    value: DateFormat('dd MMMM yyyy', 'id_ID')
-                        .format(project.eventDate)),
+                    value: project.eventDate != null
+                        ? DateFormat('dd MMMM yyyy', 'id_ID')
+                            .format(project.eventDate!)
+                        : '-'),
                 _buildInfoRow(
                     icon: Iconsax.location,
                     label: 'Venue / Lokasi',
@@ -508,8 +587,10 @@ class _TimelineTabs extends StatelessWidget {
                     'Tanggal Pelaksanaan',
                     style: TextStyle(fontWeight: FontWeight.w600),
                   ),
-                  subtitle: Text(DateFormat('EEEE, dd MMMM yyyy', 'id_ID')
-                      .format(project.eventDate)),
+                  subtitle: Text(project.eventDate != null
+                      ? DateFormat('EEEE, dd MMMM yyyy', 'id_ID')
+                          .format(project.eventDate!)
+                      : 'Tanggal belum ditentukan'),
                 ),
               ],
             ),
@@ -519,7 +600,6 @@ class _TimelineTabs extends StatelessWidget {
     );
   }
 }
-
 
 class _PaymentAndCostTab extends ConsumerWidget {
   const _PaymentAndCostTab({
@@ -689,9 +769,13 @@ class _PaymentAndCostTab extends ConsumerWidget {
 }
 
 class _ProductionTaskTab extends ConsumerWidget {
-  const _ProductionTaskTab({required this.projectId});
+  const _ProductionTaskTab({
+    required this.projectId,
+    this.canUpdateProgress = false,
+  });
 
   final String projectId;
+  final bool canUpdateProgress;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -709,7 +793,8 @@ class _ProductionTaskTab extends ConsumerWidget {
           itemCount: tasks.length,
           itemBuilder: (_, i) {
             final t = tasks[i];
-            final assignee = t['assignee'] as Map<String, dynamic>?;
+            final assignee =
+                (t['assignee'] ?? t['assignedTo']) as Map<String, dynamic>?;
             return Card(
               margin: const EdgeInsets.only(bottom: 10),
               child: ListTile(
@@ -734,3 +819,114 @@ class _ProductionTaskTab extends ConsumerWidget {
     );
   }
 }
+
+class _ProductionCostSummaryTab extends ConsumerWidget {
+  const _ProductionCostSummaryTab({required this.projectId});
+
+  final String projectId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final costsAsync = ref.watch(projectCostsProvider(projectId));
+    return costsAsync.when(
+      loading: () => const Center(child: CircularProgressIndicator()),
+      error: (e, _) => Text('Gagal memuat production cost: $e'),
+      data: (costs) {
+        if (costs.isEmpty) {
+          return const Center(
+            child: Text('Belum ada data production cost.'),
+          );
+        }
+        return ListView.builder(
+          padding: const EdgeInsets.all(16),
+          itemCount: costs.length,
+          itemBuilder: (_, i) {
+            final c = costs[i];
+            return Card(
+              margin: const EdgeInsets.only(bottom: 10),
+              child: ListTile(
+                title: Text(
+                  (c['category'] ?? '-') as String,
+                  style: const TextStyle(fontWeight: FontWeight.w600),
+                ),
+                subtitle: Text((c['description'] ?? '-') as String),
+                trailing: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Text(
+                      Formatters.rupiah(
+                        int.tryParse('${c['amount'] ?? 0}') ?? 0,
+                      ),
+                      style: const TextStyle(
+                        fontWeight: FontWeight.bold,
+                        color: AppColors.primary,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      '${c['status'] ?? 'PENDING'}',
+                      style: const TextStyle(
+                        fontSize: 11,
+                        color: AppColors.gray500,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+}
+
+class _TaskSummaryTab extends ConsumerWidget {
+  const _TaskSummaryTab({required this.projectId, required this.role});
+
+  final String projectId;
+  final UserRole? role;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final tasksAsync = ref.watch(projectTasksProvider(projectId));
+    return tasksAsync.when(
+      loading: () => const CircularProgressIndicator(),
+      error: (e, _) => Text('Gagal memuat task: $e'),
+      data: (tasks) {
+        if (tasks.isEmpty) {
+          return const Padding(
+            padding: EdgeInsets.all(8),
+            child: Text('Belum ada task terdaftar.'),
+          );
+        }
+        return ListView.builder(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          itemCount: tasks.length,
+          itemBuilder: (_, i) {
+            final t = tasks[i];
+            final title = t['title'] ?? t['name'] ?? 'Task';
+            final status = t['status'] ?? 'TODO';
+            final assignee =
+                (t['assignee'] ?? t['assignedTo']) as Map<String, dynamic>?;
+            final assigneeName = assignee?['name'] ?? t['assigneeName'] ?? '-';
+            return ListTile(
+              title: Text(title),
+              subtitle: Text('PIC: $assigneeName'),
+              trailing: StatusBadge(
+                label: status,
+                tone:
+                    status.toUpperCase() == 'DONE'
+                        ? BadgeTone.success
+                        : BadgeTone.progress,
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+}
+

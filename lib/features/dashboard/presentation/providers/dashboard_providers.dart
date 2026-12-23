@@ -14,6 +14,10 @@ final dashboardSummaryProvider =
   return ref.watch(dashboardRepositoryProvider).fetchSummary();
 });
 
+final projectCountsProvider = FutureProvider.autoDispose<ProjectCounts>((ref) {
+  return ref.watch(dashboardRepositoryProvider).fetchProjectCounts();
+});
+
 final calendarEventsProvider =
     FutureProvider.autoDispose<List<DashboardCalendarEvent>>((ref) {
   return ref.watch(dashboardRepositoryProvider).fetchCalendarEvents();

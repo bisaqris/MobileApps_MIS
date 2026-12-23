@@ -1,5 +1,7 @@
 import 'package:dio/dio.dart';
 
+import '../../../../core/network/api_response.dart';
+
 import '../../domain/entities/company.dart';
 import '../../domain/repositories/company_repository.dart';
 import 'company_model.dart';
@@ -36,9 +38,10 @@ class HttpCompanyRepository implements CompanyRepository {
             (c.email?.toLowerCase().contains(q) ?? false);
       }).toList();
     } on DioException catch (e) {
-      throw Exception(
-        'Gagal mengambil data perusahaan: ${e.response?.statusMessage ?? e.message}',
-      );
+      throw Exception(extractApiErrorMessage(
+        e,
+        fallback: 'Gagal mengambil data perusahaan.',
+      ));
     } catch (e) {
       throw Exception('Terjadi kesalahan tidak terduga: $e');
     }
@@ -50,9 +53,10 @@ class HttpCompanyRepository implements CompanyRepository {
       final model = CompanyModel.fromEntity(company);
       await dio.post<dynamic>('/company-clients', data: model.toUpsertJson());
     } on DioException catch (e) {
-      throw Exception(
-        'Gagal menambah perusahaan: ${e.response?.data ?? e.message}',
-      );
+      throw Exception(extractApiErrorMessage(
+        e,
+        fallback: 'Gagal menambah perusahaan.',
+      ));
     }
   }
 
@@ -65,9 +69,10 @@ class HttpCompanyRepository implements CompanyRepository {
         data: model.toUpsertJson(),
       );
     } on DioException catch (e) {
-      throw Exception(
-        'Gagal memperbarui perusahaan: ${e.response?.data ?? e.message}',
-      );
+      throw Exception(extractApiErrorMessage(
+        e,
+        fallback: 'Gagal memperbarui perusahaan.',
+      ));
     }
   }
 
@@ -76,9 +81,10 @@ class HttpCompanyRepository implements CompanyRepository {
     try {
       await dio.delete<dynamic>('/company-clients/$id');
     } on DioException catch (e) {
-      throw Exception(
-        'Gagal menghapus perusahaan: ${e.response?.data ?? e.message}',
-      );
+      throw Exception(extractApiErrorMessage(
+        e,
+        fallback: 'Gagal menghapus perusahaan.',
+      ));
     }
   }
 }

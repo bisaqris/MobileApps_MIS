@@ -2,10 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:iconsax_flutter/iconsax_flutter.dart';
 
+import '../../../../core/auth/access.dart';
 import '../../../../core/responsive/breakpoints.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/widgets/responsive_data_view.dart';
 import '../../../../core/widgets/status_badge.dart';
+import '../../../auth/presentation/providers/auth_notifier.dart';
 import '../../domain/entities/manpower.dart';
 import '../providers/manpower_providers.dart';
 import '../widget/manpower_detail_sheet.dart';
@@ -17,6 +19,9 @@ class ManpowerListPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final manpowerAsync = ref.watch(manpowerListProvider);
+    final role = ref.watch(authProvider).user?.role;
+    final canWrite = Access.canWriteManpower(role);
+    final canDelete = Access.canDeleteManpower(role);
     final pad = context.pagePadding;
 
     return RefreshIndicator(
@@ -33,11 +38,11 @@ class ManpowerListPage extends ConsumerWidget {
             ),
             const SizedBox(height: 4),
             const Text(
-              'Daftar SDM & crew produksi beserta keahlian dan status ketersediaan.',
+              'Daftar SDM & crew produksi beserta keahlian dan status pekerjaan.',
               style: TextStyle(color: AppColors.gray500, fontSize: 13),
             ),
             const SizedBox(height: 16),
-            const _ManpowerToolbar(),
+            _ManpowerToolbar(canAdd: canWrite),
             const SizedBox(height: 16),
             manpowerAsync.when(
               loading: () => const Padding(
@@ -46,17 +51,29 @@ class ManpowerListPage extends ConsumerWidget {
               ),
               error: (e, _) => Padding(
                 padding: const EdgeInsets.all(24),
-                child: Text('Gagal memuat data SDM: $e'),
+                child: Text(
+                  e.toString().replaceFirst('Exception: ', ''),
+                  style: const TextStyle(color: AppColors.danger),
+                ),
               ),
               data: (items) => ResponsiveDataView<Manpower>(
                 items: items,
-                columns: _buildColumns(context, ref),
+                columns: _buildColumns(
+                  context,
+                  ref,
+                  canWrite: canWrite,
+                  canDelete: canDelete,
+                ),
                 emptyMessage: 'Belum ada data manpower',
                 onRowTap: (m) => ManpowerDetailSheet.show(
                   context,
                   manpower: m,
-                  onEdit: () => ManpowerFormSheet.show(context, manpower: m),
-                  onDelete: () => _confirmDelete(context, ref, m),
+                  onEdit: canWrite
+                      ? () => ManpowerFormSheet.show(context, manpower: m)
+                      : null,
+                  onDelete: canDelete
+                      ? () => _confirmDelete(context, ref, m)
+                      : null,
                 ),
                 footer: Text(
                   'Showing ${items.length} data out of ${items.length}',
@@ -72,8 +89,10 @@ class ManpowerListPage extends ConsumerWidget {
 
   List<DataColumnDef<Manpower>> _buildColumns(
     BuildContext context,
-    WidgetRef ref,
-  ) =>
+    WidgetRef ref, {
+    required bool canWrite,
+    required bool canDelete,
+  }) =>
       [
         DataColumnDef(
           label: 'Nama & Role',
@@ -134,42 +153,32 @@ class ManpowerListPage extends ConsumerWidget {
           flex: 2,
           cell: (_, m) => Text(m.employmentStatus.label),
         ),
-        DataColumnDef(
-          label: 'Ketersediaan',
-          flex: 2,
-          cell: (_, m) => switch (m.availability) {
-            ManpowerAvailability.available => const StatusBadge(
-                label: 'Available',
-                tone: BadgeTone.success,
-              ),
-            ManpowerAvailability.onProject => const StatusBadge(
-                label: 'On Project',
-                tone: BadgeTone.progress,
-              ),
-          },
-        ),
-        DataColumnDef(
-          label: 'Action',
-          flex: 2,
-          isAction: true,
-          cell: (context, m) => Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              IconButton(
-                tooltip: 'Edit Manpower',
-                onPressed: () => ManpowerFormSheet.show(context, manpower: m),
-                icon: const Icon(Iconsax.edit_2, size: 20),
-                color: AppColors.gray500,
-              ),
-              IconButton(
-                tooltip: 'Hapus Manpower',
-                onPressed: () => _confirmDelete(context, ref, m),
-                icon: const Icon(Iconsax.trash, size: 20),
-                color: AppColors.danger,
-              ),
-            ],
+        if (canWrite || canDelete)
+          DataColumnDef(
+            label: 'Action',
+            flex: 2,
+            isAction: true,
+            cell: (context, m) => Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (canWrite)
+                  IconButton(
+                    tooltip: 'Edit Manpower',
+                    onPressed: () =>
+                        ManpowerFormSheet.show(context, manpower: m),
+                    icon: const Icon(Iconsax.edit_2, size: 20),
+                    color: AppColors.gray500,
+                  ),
+                if (canDelete)
+                  IconButton(
+                    tooltip: 'Hapus Manpower',
+                    onPressed: () => _confirmDelete(context, ref, m),
+                    icon: const Icon(Iconsax.trash, size: 20),
+                    color: AppColors.danger,
+                  ),
+              ],
+            ),
           ),
-        ),
       ];
 
   Future<void> _confirmDelete(
@@ -197,17 +206,17 @@ class ManpowerListPage extends ConsumerWidget {
     );
 
     if (confirm == true) {
-      final success = await ref
-          .read(manpowerControllerProvider.notifier)
-          .deleteManpower(manpower.id);
+      final controller = ref.read(manpowerControllerProvider.notifier);
+      final success = await controller.deleteManpower(manpower.id);
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
               success
                   ? 'Manpower "${manpower.name}" berhasil dihapus.'
-                  : 'Gagal menghapus data manpower.',
+                  : 'Gagal menghapus data manpower: ${controller.errorMessage}',
             ),
+            backgroundColor: success ? null : AppColors.danger,
           ),
         );
       }
@@ -216,12 +225,12 @@ class ManpowerListPage extends ConsumerWidget {
 }
 
 class _ManpowerToolbar extends ConsumerWidget {
-  const _ManpowerToolbar();
+  const _ManpowerToolbar({required this.canAdd});
+
+  final bool canAdd;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final selectedAvailability = ref.watch(manpowerAvailabilityFilterProvider);
-
     final searchField = TextField(
       onChanged: (v) => ref.read(manpowerSearchProvider.notifier).state = v,
       decoration: const InputDecoration(
@@ -243,80 +252,21 @@ class _ManpowerToolbar extends ConsumerWidget {
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: AppColors.stroke),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (context.isMobile)
-            Column(
+      child: context.isMobile || !canAdd
+          ? Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [searchField, const SizedBox(height: 12), addButton],
+              children: [
+                searchField,
+                if (canAdd) ...[const SizedBox(height: 12), addButton],
+              ],
             )
-          else
-            Row(
+          : Row(
               children: [
                 Expanded(child: searchField),
                 const SizedBox(width: 12),
                 addButton,
               ],
             ),
-          const SizedBox(height: 12),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: [
-                _buildFilterChip(
-                  label: 'All',
-                  isSelected: selectedAvailability == null,
-                  onSelected: () => ref
-                      .read(manpowerAvailabilityFilterProvider.notifier)
-                      .state = null,
-                ),
-                const SizedBox(width: 8),
-                _buildFilterChip(
-                  label: 'Available',
-                  isSelected:
-                      selectedAvailability == ManpowerAvailability.available,
-                  onSelected: () => ref
-                      .read(manpowerAvailabilityFilterProvider.notifier)
-                      .state = ManpowerAvailability.available,
-                ),
-                const SizedBox(width: 8),
-                _buildFilterChip(
-                  label: 'On Project',
-                  isSelected:
-                      selectedAvailability == ManpowerAvailability.onProject,
-                  onSelected: () => ref
-                      .read(manpowerAvailabilityFilterProvider.notifier)
-                      .state = ManpowerAvailability.onProject,
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildFilterChip({
-    required String label,
-    required bool isSelected,
-    required VoidCallback onSelected,
-  }) {
-    return FilterChip(
-      label: Text(label),
-      selected: isSelected,
-      onSelected: (_) => onSelected(),
-      showCheckmark: false,
-      selectedColor: AppColors.primary50,
-      labelStyle: TextStyle(
-        color: isSelected ? AppColors.primary : AppColors.gray600,
-        fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-        fontSize: 12,
-      ),
-      side: BorderSide(
-        color: isSelected ? AppColors.primary : AppColors.stroke,
-      ),
     );
   }
 }
-

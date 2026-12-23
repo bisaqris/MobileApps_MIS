@@ -2,9 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:iconsax_flutter/iconsax_flutter.dart';
 
+import '../../../../core/auth/access.dart';
 import '../../../../core/responsive/breakpoints.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/widgets/responsive_data_view.dart';
+import '../../../../core/widgets/status_badge.dart';
+import '../../../auth/presentation/providers/auth_notifier.dart';
 import '../../domain/entities/position.dart';
 import '../providers/position_providers.dart';
 
@@ -14,6 +17,8 @@ class PositionListPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final positionsAsync = ref.watch(positionsProvider);
+    final role = ref.watch(authProvider).user?.role;
+    final canWrite = Access.canWritePosition(role);
     final pad = context.pagePadding;
 
     return RefreshIndicator(
@@ -23,13 +28,13 @@ class PositionListPage extends ConsumerWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Data Position',
+            Text('Data Position / Jabatan',
                 style: Theme.of(context).textTheme.headlineMedium),
             const SizedBox(height: 16),
             _Toolbar(
               onSearch: (v) =>
                   ref.read(positionSearchProvider.notifier).state = v,
-              onAdd: () => _showPositionForm(context, ref),
+              onAdd: canWrite ? () => _showPositionForm(context, ref) : null,
             ),
             const SizedBox(height: 16),
             positionsAsync.when(
@@ -37,13 +42,16 @@ class PositionListPage extends ConsumerWidget {
                 padding: EdgeInsets.all(48),
                 child: Center(child: CircularProgressIndicator()),
               ),
-              error: (e, _) => Text('Gagal memuat data position: $e'),
+              error: (e, _) => Text(
+                e.toString().replaceFirst('Exception: ', ''),
+                style: const TextStyle(color: AppColors.danger),
+              ),
               data: (items) => ResponsiveDataView<Position>(
                 items: items,
-                columns: _buildColumns(context, ref),
+                columns: _buildColumns(context, ref, canWrite: canWrite),
                 emptyMessage: 'Belum ada data position.',
                 footer: Text(
-                  'Showing ${items.length} positions',
+                  'Menampilkan ${items.length} position',
                   style: Theme.of(context).textTheme.bodySmall,
                 ),
               ),
@@ -55,40 +63,46 @@ class PositionListPage extends ConsumerWidget {
   }
 
   List<DataColumnDef<Position>> _buildColumns(
-          BuildContext context, WidgetRef ref) =>
+          BuildContext context, WidgetRef ref, {required bool canWrite}) =>
       [
         DataColumnDef(
           label: 'Position Name',
-          flex: 2,
+          flex: 3,
           isTitle: true,
           cell: (_, p) =>
               Text(p.name, style: const TextStyle(fontWeight: FontWeight.w600)),
         ),
         DataColumnDef(
-          label: 'Description',
-          flex: 3,
-          cell: (_, p) => Text(p.description ?? '-'),
-        ),
-        DataColumnDef(
-          label: 'Action',
+          label: 'Status',
           flex: 2,
-          isAction: true,
-          cell: (ctx, p) => Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              IconButton(
-                onPressed: () => _showPositionForm(ctx, ref, position: p),
-                icon: const Icon(Iconsax.edit_2, size: 20),
-                color: AppColors.gray500,
-              ),
-              IconButton(
-                onPressed: () => _confirmDelete(ctx, ref, p),
-                icon: const Icon(Iconsax.trash, size: 20),
-                color: AppColors.danger,
-              ),
-            ],
+          cell: (_, p) => StatusBadge(
+            label: p.isActive ? 'Aktif' : 'Nonaktif',
+            tone: p.isActive ? BadgeTone.success : BadgeTone.neutral,
           ),
         ),
+        if (canWrite)
+          DataColumnDef(
+            label: 'Action',
+            flex: 2,
+            isAction: true,
+            cell: (ctx, p) => Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                IconButton(
+                  tooltip: 'Edit',
+                  onPressed: () => _showPositionForm(ctx, ref, position: p),
+                  icon: const Icon(Iconsax.edit_2, size: 20),
+                  color: AppColors.gray500,
+                ),
+                IconButton(
+                  tooltip: 'Hapus',
+                  onPressed: () => _confirmDelete(ctx, ref, p),
+                  icon: const Icon(Iconsax.trash, size: 20),
+                  color: AppColors.danger,
+                ),
+              ],
+            ),
+          ),
       ];
 
   Future<void> _confirmDelete(
@@ -108,73 +122,99 @@ class PositionListPage extends ConsumerWidget {
         ],
       ),
     );
-    if (confirm == true) {
-      await ref
-          .read(positionControllerProvider.notifier)
-          .deletePosition(position.id);
+    if (confirm != true) return;
+    final ctrl = ref.read(positionControllerProvider.notifier);
+    final ok = await ctrl.deletePosition(position.id);
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(ok
+            ? 'Position "${position.name}" berhasil dihapus.'
+            : 'Gagal menghapus position: ${ctrl.errorMessage}'),
+        backgroundColor: ok ? null : AppColors.danger,
+      ));
     }
   }
 
   Future<void> _showPositionForm(BuildContext context, WidgetRef ref,
       {Position? position}) async {
     final nameCtrl = TextEditingController(text: position?.name ?? '');
-    final descCtrl = TextEditingController(text: position?.description ?? '');
+    var isActive = position?.isActive ?? true;
     final formKey = GlobalKey<FormState>();
 
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      builder: (ctx) => Padding(
-        padding: EdgeInsets.only(
-          top: 24,
-          left: 20,
-          right: 20,
-          bottom: MediaQuery.of(ctx).viewInsets.bottom + 24,
-        ),
-        child: Form(
-          key: formKey,
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(
-                  position == null ? 'Tambah Position' : 'Edit Position',
-                  style: Theme.of(ctx).textTheme.titleLarge,
-                ),
-                const SizedBox(height: 16),
-                TextFormField(
-                  controller: nameCtrl,
-                  decoration: const InputDecoration(labelText: 'Nama Position'),
-                  validator: (v) =>
-                      v == null || v.trim().isEmpty ? 'Wajib diisi' : null,
-                ),
-                const SizedBox(height: 12),
-                TextFormField(
-                  controller: descCtrl,
-                  decoration: const InputDecoration(labelText: 'Deskripsi'),
-                  maxLines: 2,
-                ),
-                const SizedBox(height: 20),
-                FilledButton(
-                  onPressed: () async {
-                    if (!formKey.currentState!.validate()) return;
-                    final payload = Position(
-                      id: position?.id ?? '',
-                      name: nameCtrl.text.trim(),
-                      description: descCtrl.text.trim(),
-                    );
-                    final ctrl = ref.read(positionControllerProvider.notifier);
-                    final ok = position == null
-                        ? await ctrl.createPosition(payload)
-                        : await ctrl.updatePosition(payload);
-                    if (ctx.mounted && ok) {
-                      Navigator.pop(ctx);
-                    }
-                  },
-                  child: Text(position == null ? 'Simpan' : 'Update'),
-                ),
-              ],
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSheetState) => Padding(
+          padding: EdgeInsets.only(
+            top: 24,
+            left: 20,
+            right: 20,
+            bottom: MediaQuery.of(ctx).viewInsets.bottom + 24,
+          ),
+          child: Form(
+            key: formKey,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    position == null ? 'Tambah Position' : 'Edit Position',
+                    style: Theme.of(ctx).textTheme.titleLarge,
+                  ),
+                  const SizedBox(height: 16),
+                  TextFormField(
+                    controller: nameCtrl,
+                    decoration:
+                        const InputDecoration(labelText: 'Nama Position'),
+                    validator: (v) =>
+                        v == null || v.trim().isEmpty ? 'Wajib diisi' : null,
+                  ),
+                  const SizedBox(height: 12),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Status Aktif'),
+                    subtitle: const Text(
+                      'Nonaktifkan jika posisi sudah tidak digunakan.',
+                      style: TextStyle(fontSize: 12),
+                    ),
+                    value: isActive,
+                    onChanged: (v) => setSheetState(() => isActive = v),
+                  ),
+                  const SizedBox(height: 12),
+                  FilledButton(
+                    onPressed: () async {
+                      if (!formKey.currentState!.validate()) return;
+                      final payload = Position(
+                        id: position?.id ?? '',
+                        name: nameCtrl.text.trim(),
+                        isActive: isActive,
+                      );
+                      final ctrl = ref.read(positionControllerProvider.notifier);
+                      final ok = position == null
+                          ? await ctrl.createPosition(payload)
+                          : await ctrl.updatePosition(payload);
+                      if (!ctx.mounted) return;
+                      if (ok) {
+                        Navigator.pop(ctx);
+                        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                          content: Text(position == null
+                              ? 'Position berhasil ditambahkan.'
+                              : 'Position berhasil diperbarui.'),
+                        ));
+                      } else {
+                        ScaffoldMessenger.of(ctx).showSnackBar(SnackBar(
+                          content: Text(
+                              'Gagal menyimpan position: ${ctrl.errorMessage}'),
+                          backgroundColor: AppColors.danger,
+                        ));
+                      }
+                    },
+                    child: Text(position == null ? 'Simpan' : 'Update'),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
@@ -187,14 +227,14 @@ class _Toolbar extends StatelessWidget {
   const _Toolbar({required this.onSearch, required this.onAdd});
 
   final ValueChanged<String> onSearch;
-  final VoidCallback onAdd;
+  final VoidCallback? onAdd;
 
   @override
   Widget build(BuildContext context) {
     final search = TextField(
       onChanged: onSearch,
       decoration: const InputDecoration(
-        hintText: 'Search position...',
+        hintText: 'Cari position...',
         prefixIcon: Icon(Iconsax.search_normal, size: 18),
       ),
     );
@@ -214,11 +254,14 @@ class _Toolbar extends StatelessWidget {
       child: context.isMobile
           ? Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [search, const SizedBox(height: 12), add])
+              children: [
+                search,
+                if (onAdd != null) ...[const SizedBox(height: 12), add],
+              ],
+            )
           : Row(children: [
               Expanded(child: search),
-              const SizedBox(width: 12),
-              add,
+              if (onAdd != null) ...[const SizedBox(width: 12), add],
             ]),
     );
   }

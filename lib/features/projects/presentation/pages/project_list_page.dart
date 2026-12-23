@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:iconsax_flutter/iconsax_flutter.dart';
 import 'package:mis_app/features/projects/presentation/widget/project_form_sheet.dart';
 
+import '../../../../core/auth/access.dart';
 import '../../../../core/responsive/breakpoints.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/utils/formatters.dart';
@@ -26,10 +27,11 @@ class ProjectListPage extends ConsumerWidget {
     final isFinancialRole = role == UserRole.director ||
         role == UserRole.finance ||
         role == UserRole.sales;
-    final canManageProjects = role == null ||
-        role == UserRole.director ||
-        role == UserRole.sales ||
-        role == UserRole.projectManager;
+    final canAdd = Access.canCreateProject(role);
+    final canEdit = Access.canUpdateProject(role);
+    final canDelete = Access.canDeleteProject(role);
+    final canComplete = Access.canCompleteProject(role);
+    final hasAnyAction = canEdit || canDelete || canComplete;
     final pad = context.pagePadding;
 
     return RefreshIndicator(
@@ -43,7 +45,7 @@ class ProjectListPage extends ConsumerWidget {
                 style: Theme.of(context).textTheme.headlineMedium),
             const SizedBox(height: 16),
             _Toolbar(
-              canAdd: canManageProjects,
+              canAdd: canAdd,
               onSearch: (v) =>
                   ref.read(projectSearchProvider.notifier).state = v,
             ),
@@ -53,16 +55,26 @@ class ProjectListPage extends ConsumerWidget {
                 padding: EdgeInsets.all(48),
                 child: Center(child: CircularProgressIndicator()),
               ),
-              error: (e, _) => Text('Gagal memuat data: $e'),
+              error: (e, _) => Text(
+                e.toString().replaceFirst('Exception: ', ''),
+                style: const TextStyle(color: AppColors.danger),
+              ),
               data: (items) => ResponsiveDataView<Project>(
                 items: items,
                 columns: _buildColumns(
-                    context, ref, isFinancialRole, canManageProjects),
+                  context,
+                  ref,
+                  isFinancialRole: isFinancialRole,
+                  canEdit: canEdit,
+                  canDelete: canDelete,
+                  canComplete: canComplete,
+                  hasAnyAction: hasAnyAction,
+                ),
                 onRowTap: (p) {
                   context.push('/projects/${p.id}');
                 },
                 footer: Text(
-                    'Showing ${items.length} data out of ${items.length}',
+                    'Menampilkan ${items.length} proyek',
                     style: Theme.of(context).textTheme.bodySmall),
               ),
             ),
@@ -72,8 +84,15 @@ class ProjectListPage extends ConsumerWidget {
     );
   }
 
-  List<DataColumnDef<Project>> _buildColumns(BuildContext context,
-          WidgetRef ref, bool isFinancialRole, bool canManageProjects) =>
+  List<DataColumnDef<Project>> _buildColumns(
+    BuildContext context,
+    WidgetRef ref, {
+    required bool isFinancialRole,
+    required bool canEdit,
+    required bool canDelete,
+    required bool canComplete,
+    required bool hasAnyAction,
+  }) =>
       [
         DataColumnDef(
           label: 'Project name',
@@ -92,9 +111,12 @@ class ProjectListPage extends ConsumerWidget {
               flex: 2,
               cell: (_, p) => Text(Formatters.rupiah(p.contractValue))),
         DataColumnDef(
-            label: 'Event date',
-            flex: 2,
-            cell: (_, p) => Text(Formatters.date(p.eventDate))),
+          label: 'Event date',
+          flex: 2,
+          cell: (_, p) => Text(
+            p.eventDate != null ? Formatters.date(p.eventDate!) : '-',
+          ),
+        ),
         DataColumnDef(
           label: 'Status',
           flex: 2,
@@ -111,41 +133,91 @@ class ProjectListPage extends ConsumerWidget {
               const StatusBadge(label: 'Cancelled', tone: BadgeTone.danger),
           },
         ),
-        if (canManageProjects)
+        if (hasAnyAction)
           DataColumnDef(
             label: 'Action',
             flex: 2,
             isAction: true,
             cell: (context, p) => Row(mainAxisSize: MainAxisSize.min, children: [
-              IconButton(
-                  onPressed: () => ProjectFormSheet.show(context, project: p),
-                  icon: const Icon(Iconsax.edit_2, size: 20),
-                  color: AppColors.gray500),
-              IconButton(
-                  onPressed: () async {
-                    final confirm = await showDialog<bool>(
-                        context: context,
-                        builder: (ctx) => AlertDialog(
-                              title: const Text('Hapus Proyek'),
-                              content: Text(
-                                  'Yakin ingin menghapus proyek "${p.name}"?'),
-                              actions: [
-                                TextButton(
-                                    onPressed: () => Navigator.pop(ctx, false),
-                                    child: const Text('Batal')),
-                                FilledButton(
-                                    onPressed: () => Navigator.pop(ctx, true),
-                                    child: const Text('Hapus'))
-                              ],
-                            ));
-                    if (confirm == true) {
-                      await ref
-                          .read(projectControllerProvider.notifier)
-                          .deleteProject(p.id);
-                    }
-                  },
-                  icon: const Icon(Iconsax.trash, size: 20),
-                  color: AppColors.danger),
+              if (canEdit)
+                IconButton(
+                    tooltip: 'Edit',
+                    onPressed: () =>
+                        ProjectFormSheet.show(context, project: p),
+                    icon: const Icon(Iconsax.edit_2, size: 20),
+                    color: AppColors.gray500),
+              if (canComplete && !p.isLocked)
+                IconButton(
+                    tooltip: 'Tandai Selesai',
+                    onPressed: () async {
+                      final confirm = await showDialog<bool>(
+                          context: context,
+                          builder: (ctx) => AlertDialog(
+                                title: const Text('Tandai Proyek Selesai'),
+                                content: Text(
+                                    'Yakin menandai proyek "${p.name}" selesai? '
+                                    'Seluruh task proyek harus sudah berstatus DONE.'),
+                                actions: [
+                                  TextButton(
+                                      onPressed: () => Navigator.pop(ctx, false),
+                                      child: const Text('Batal')),
+                                  FilledButton(
+                                      onPressed: () => Navigator.pop(ctx, true),
+                                      child: const Text('Tandai Selesai'))
+                                ],
+                              ));
+                      if (confirm != true) return;
+                      final controller = ref.read(
+                          projectControllerProvider.notifier);
+                      final ok = await controller.completeProject(p.id);
+                      if (!context.mounted) return;
+                      if (!ok) {
+                        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                          content: Text(controller.errorMessage),
+                          backgroundColor: AppColors.danger,
+                        ));
+                      } else {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                              content: Text('Proyek ditandai selesai.')),
+                        );
+                      }
+                    },
+                    icon: const Icon(Iconsax.tick_circle, size: 20),
+                    color: AppColors.success),
+              if (canDelete)
+                IconButton(
+                    tooltip: 'Hapus',
+                    onPressed: () async {
+                      final confirm = await showDialog<bool>(
+                          context: context,
+                          builder: (ctx) => AlertDialog(
+                                title: const Text('Hapus Proyek'),
+                                content: Text(
+                                    'Yakin ingin menghapus proyek "${p.name}"?'),
+                                actions: [
+                                  TextButton(
+                                      onPressed: () => Navigator.pop(ctx, false),
+                                      child: const Text('Batal')),
+                                  FilledButton(
+                                      onPressed: () => Navigator.pop(ctx, true),
+                                      child: const Text('Hapus'))
+                                ],
+                              ));
+                      if (confirm != true) return;
+                      final controller =
+                          ref.read(projectControllerProvider.notifier);
+                      final ok = await controller.deleteProject(p.id);
+                      if (!context.mounted) return;
+                      if (!ok) {
+                        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                          content: Text(controller.errorMessage),
+                          backgroundColor: AppColors.danger,
+                        ));
+                      }
+                    },
+                    icon: const Icon(Iconsax.trash, size: 20),
+                    color: AppColors.danger),
             ]),
           ),
       ];
@@ -172,7 +244,7 @@ class _Toolbar extends ConsumerWidget {
     final search = TextField(
       onChanged: onSearch,
       decoration: const InputDecoration(
-        hintText: 'Search by project...',
+        hintText: 'Cari nama proyek...',
         prefixIcon: Icon(Iconsax.search_normal, size: 18),
       ),
     );

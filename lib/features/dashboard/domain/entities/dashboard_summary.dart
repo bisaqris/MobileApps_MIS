@@ -4,17 +4,18 @@ class DashboardChartPoint extends Equatable {
   const DashboardChartPoint({
     required this.label,
     required this.contractValue,
-    required this.paidValue,
-    required this.costValue,
+    this.fullName,
   });
 
+  /// Label pendek untuk sumbu grafik (maks. 2 baris).
   final String label;
+
+  /// Nama lengkap proyek untuk tooltip.
+  final String? fullName;
   final int contractValue;
-  final int paidValue;
-  final int costValue;
 
   @override
-  List<Object?> get props => [label, contractValue, paidValue, costValue];
+  List<Object?> get props => [label, fullName, contractValue];
 }
 
 class DashboardSummary extends Equatable {
@@ -42,6 +43,41 @@ class DashboardSummary extends Equatable {
       ];
 }
 
+class ProjectCounts extends Equatable {
+  const ProjectCounts({
+    required this.total,
+    required this.byCategory,
+    required this.byStatus,
+  });
+
+  final int total;
+  final Map<String, int> byCategory;
+  final Map<String, int> byStatus;
+
+  factory ProjectCounts.fromJson(Map<String, dynamic> json) {
+    final rawStatus = json['byStatus'];
+    final rawCategory = json['byCategory'];
+    return ProjectCounts(
+      total: _toInt(json['total']),
+      byStatus: rawStatus is Map
+          ? rawStatus.map((k, v) => MapEntry('$k', _toInt(v)))
+          : const {},
+      byCategory: rawCategory is Map
+          ? rawCategory.map((k, v) => MapEntry('$k', _toInt(v)))
+          : const {},
+    );
+  }
+
+  static int _toInt(dynamic v) {
+    if (v == null) return 0;
+    if (v is num) return v.round();
+    return num.tryParse(v.toString())?.round() ?? 0;
+  }
+
+  @override
+  List<Object?> get props => [total, byStatus, byCategory];
+}
+
 class DashboardCalendarEvent extends Equatable {
   const DashboardCalendarEvent({
     required this.id,
@@ -49,6 +85,7 @@ class DashboardCalendarEvent extends Equatable {
     required this.date,
     this.category = '',
     this.status = '',
+    this.type = '',
     this.contractValue,
   });
 
@@ -57,11 +94,12 @@ class DashboardCalendarEvent extends Equatable {
   final DateTime date;
   final String category;
   final String status;
+  final String type;
   final int? contractValue;
 
   factory DashboardCalendarEvent.fromJson(Map<String, dynamic> json) {
     final rawDate =
-        (json['eventDate'] ?? json['date'] ?? json['startDate'] ?? '')
+        (json['date'] ?? json['eventDate'] ?? json['startDate'] ?? '')
             .toString();
     final parsedDate = DateTime.tryParse(rawDate)?.toLocal() ?? DateTime.now();
 
@@ -72,6 +110,7 @@ class DashboardCalendarEvent extends Equatable {
       date: DateTime(parsedDate.year, parsedDate.month, parsedDate.day),
       category: (json['category'] ?? '').toString(),
       status: (json['status'] ?? '').toString(),
+      type: (json['type'] ?? '').toString(),
       contractValue: _parseIntNullable(json['contractValue']),
     );
   }
@@ -83,6 +122,13 @@ class DashboardCalendarEvent extends Equatable {
   }
 
   @override
-  List<Object?> get props =>
-      [id, title, date, category, status, contractValue];
+  List<Object?> get props => [
+        id,
+        title,
+        date,
+        category,
+        status,
+        type,
+        contractValue,
+      ];
 }

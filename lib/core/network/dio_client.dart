@@ -22,9 +22,11 @@ final dioProvider = Provider<Dio>((ref) {
   dio.interceptors.add(AuthInterceptor(ref: ref));
 
   assert(() {
+    // Body dan header tidak dicetak: memuat password dan token.
     dio.interceptors.add(LogInterceptor(
-      requestBody: true,
-      responseBody: true,
+      requestHeader: false,
+      requestBody: false,
+      responseBody: false,
       error: true,
     ));
     return true;

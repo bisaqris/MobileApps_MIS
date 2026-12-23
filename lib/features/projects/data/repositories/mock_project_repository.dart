@@ -109,11 +109,21 @@ class MockProjectRepository implements ProjectRepository {
   }
 
   @override
-  Future<void> updateProject(Project project) async {
+  Future<void> updateProject(Project project, {bool statusOnly = false}) async {
     await Future<void>.delayed(const Duration(milliseconds: 300));
     final index = _data.indexWhere((p) => p.id == project.id);
     if (index != -1) {
       _data[index] = project;
+    }
+  }
+
+  @override
+  Future<void> completeProject(String id) async {
+    await Future<void>.delayed(const Duration(milliseconds: 300));
+    final index = _data.indexWhere((p) => p.id == id);
+    if (index != -1) {
+      _data[index] =
+          _data[index].copyWith(status: ProjectStatus.completed);
     }
   }
 

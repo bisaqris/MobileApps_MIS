@@ -1,27 +1,5 @@
 import 'package:equatable/equatable.dart';
 
-enum ManpowerAvailability { available, onProject }
-
-extension ManpowerAvailabilityX on ManpowerAvailability {
-  String get label {
-    switch (this) {
-      case ManpowerAvailability.available:
-        return 'Available';
-      case ManpowerAvailability.onProject:
-        return 'On Project';
-    }
-  }
-
-  String get apiValue {
-    switch (this) {
-      case ManpowerAvailability.available:
-        return 'AVAILABLE';
-      case ManpowerAvailability.onProject:
-        return 'ON_PROJECT';
-    }
-  }
-}
-
 enum EmploymentStatus { fulltime, partTime, freelance, internship }
 
 extension EmploymentStatusX on EmploymentStatus {
@@ -63,7 +41,6 @@ class Manpower extends Equatable {
     this.skills = const [],
     this.skillIds = const [],
     this.employmentStatus = EmploymentStatus.freelance,
-    this.availability = ManpowerAvailability.available,
     this.standardRate,
     this.createdAt,
   });
@@ -77,7 +54,6 @@ class Manpower extends Equatable {
   final List<String> skills;
   final List<String> skillIds;
   final EmploymentStatus employmentStatus;
-  final ManpowerAvailability availability;
   final int? standardRate;
   final DateTime? createdAt;
 
@@ -93,7 +69,6 @@ class Manpower extends Equatable {
     List<String>? skills,
     List<String>? skillIds,
     EmploymentStatus? employmentStatus,
-    ManpowerAvailability? availability,
     int? standardRate,
     DateTime? createdAt,
   }) {
@@ -107,7 +82,6 @@ class Manpower extends Equatable {
       skills: skills ?? this.skills,
       skillIds: skillIds ?? this.skillIds,
       employmentStatus: employmentStatus ?? this.employmentStatus,
-      availability: availability ?? this.availability,
       standardRate: standardRate ?? this.standardRate,
       createdAt: createdAt ?? this.createdAt,
     );
@@ -124,9 +98,7 @@ class Manpower extends Equatable {
         skills,
         skillIds,
         employmentStatus,
-        availability,
         standardRate,
         createdAt,
       ];
 }
-

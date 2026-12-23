@@ -57,7 +57,7 @@ class MockSkillRepository implements SkillRepository {
   }
 
   @override
-  Future<Skill> createSkill(String name) async {
+  Future<Skill> createSkill(String name, {bool isActive = true}) async {
     await Future<void>.delayed(const Duration(milliseconds: 250));
     final trimmed = name.trim();
     final exists = _data.any(
@@ -70,6 +70,7 @@ class MockSkillRepository implements SkillRepository {
     final created = Skill(
       id: 'skl-${now.millisecondsSinceEpoch}',
       name: trimmed,
+      isActive: isActive,
       createdAt: now,
       updatedAt: now,
     );
@@ -78,7 +79,8 @@ class MockSkillRepository implements SkillRepository {
   }
 
   @override
-  Future<Skill> updateSkill(String id, String name) async {
+  Future<Skill> updateSkill(String id, String name,
+      {bool isActive = true}) async {
     await Future<void>.delayed(const Duration(milliseconds: 250));
     final trimmed = name.trim();
     final index = _data.indexWhere((s) => s.id == id);
@@ -93,6 +95,7 @@ class MockSkillRepository implements SkillRepository {
     }
     final updated = _data[index].copyWith(
       name: trimmed,
+      isActive: isActive,
       updatedAt: DateTime.now(),
     );
     _data[index] = updated;

@@ -84,21 +84,31 @@ class AuthRepository {
     required String refreshToken,
     required User user,
   }) async {
-    await Future.wait([
-      storage.write(key: StorageKeys.accessToken, value: accessToken),
-      if (refreshToken.isNotEmpty)
-        storage.write(key: StorageKeys.refreshToken, value: refreshToken),
-      storage.write(key: StorageKeys.userData, value: jsonEncode(user.toJson())),
-    ]);
+    // Tulis berurutan (bukan Future.wait). Di flutter_secure_storage_web,
+    // penulisan paralel saat key enkripsi belum ada bisa membuat tiap key
+    // memakai kunci enkripsi berbeda sehingga token tidak bisa dibaca.
+    await storage.write(key: StorageKeys.accessToken, value: accessToken);
+    if (refreshToken.isNotEmpty) {
+      await storage.write(key: StorageKeys.refreshToken, value: refreshToken);
+    }
+    await storage.write(
+      key: StorageKeys.userData,
+      value: jsonEncode(user.toJson()),
+    );
   }
 
-  Future<String?> getAccessToken() =>
-      storage.read(key: StorageKeys.accessToken);
+  Future<String?> getAccessToken() async {
+    try {
+      return await storage.read(key: StorageKeys.accessToken);
+    } catch (_) {
+      return null;
+    }
+  }
 
   Future<User?> getStoredUser() async {
-    final data = await storage.read(key: StorageKeys.userData);
-    if (data == null) return null;
     try {
+      final data = await storage.read(key: StorageKeys.userData);
+      if (data == null) return null;
       return User.fromJson(jsonDecode(data) as Map<String, dynamic>);
     } catch (_) {
       return null;
@@ -106,11 +116,17 @@ class AuthRepository {
   }
 
   Future<void> clearTokens() async {
-    await Future.wait([
-      storage.delete(key: StorageKeys.accessToken),
-      storage.delete(key: StorageKeys.refreshToken),
-      storage.delete(key: StorageKeys.userData),
-    ]);
+    for (final key in const [
+      StorageKeys.accessToken,
+      StorageKeys.refreshToken,
+      StorageKeys.userData,
+    ]) {
+      try {
+        await storage.delete(key: key);
+      } catch (_) {
+        // Abaikan kegagalan hapus satu key agar key lain tetap dibersihkan.
+      }
+    }
   }
 }
 

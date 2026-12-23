@@ -17,7 +17,7 @@ enum UserRole {
       'FINANCE' => UserRole.finance,
       'SALES' => UserRole.sales,
       'PM' || 'PROJECT_MANAGER' || 'PROJECTMANAGER' => UserRole.projectManager,
-      'PRODUCTION' || 'PRODUCTION_TEAM' => UserRole.production,
+      'PRODUCTION' || 'PRODUCTION_TEAM' || 'PRODUKSI' => UserRole.production,
       _ => UserRole.production,
     };
   }

@@ -50,10 +50,11 @@ class ApprovalListPage extends ConsumerWidget {
                           child: CircularProgressIndicator(),
                         ),
                       ),
-                  error: (e, _) => Center(
-                        child: Padding(
-                          padding: const EdgeInsets.all(24),
-                          child: Text('Gagal memuat data approval: $e'),
+                  error: (e, _) => Padding(
+                        padding: const EdgeInsets.all(24),
+                        child: Text(
+                          e.toString().replaceFirst('Exception: ', ''),
+                          style: const TextStyle(color: AppColors.danger),
                         ),
                       ),
                   data: (items) => ResponsiveDataView<ApprovalItem>(
@@ -61,8 +62,9 @@ class ApprovalListPage extends ConsumerWidget {
                         columns: _buildColumns(context, ref),
                         onRowTap: (item) =>
                             ApprovalDetailSheet.show(context, item: item),
+                        emptyMessage: 'Belum ada pengajuan biaya.',
                         footer: Text(
-                            'Showing ${items.length} data out of ${items.length}',
+                            'Menampilkan ${items.length} pengajuan',
                             style: Theme.of(context).textTheme.bodySmall),
                       )),
             ],
@@ -113,8 +115,8 @@ class ApprovalListPage extends ConsumerWidget {
         DataColumnDef(
           label: 'Tanggal',
           flex: 2,
-          cell: (_, item) =>
-              Text(DateFormat('dd MMM yyyy').format(item.createdAt)),
+          cell: (_, item) => Text(DateFormat('dd MMM yyyy')
+              .format(item.submittedAt ?? item.createdAt)),
         ),
         DataColumnDef(
             label: 'Status',

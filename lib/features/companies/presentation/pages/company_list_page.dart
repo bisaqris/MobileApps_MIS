@@ -2,10 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:iconsax_flutter/iconsax_flutter.dart';
 
+import '../../../../core/auth/access.dart';
 import '../../../../core/responsive/breakpoints.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/widgets/responsive_data_view.dart';
 import '../../../../core/widgets/status_badge.dart';
+import '../../../auth/presentation/providers/auth_notifier.dart';
 import '../../../projects/domain/entities/project.dart';
 import '../../../projects/presentation/providers/project_providers.dart';
 import '../../domain/entities/company.dart';
@@ -21,6 +23,9 @@ class CompanyListPage extends ConsumerWidget {
     final companiesAsync = ref.watch(companiesProvider);
     final allProjects =
         ref.watch(allProjectsProvider).valueOrNull ?? const <Project>[];
+    final role = ref.watch(authProvider).user?.role;
+    final canWrite = Access.canWriteCompany(role);
+    final canDelete = Access.canDeleteCompany(role);
     final pad = context.pagePadding;
 
     return RefreshIndicator(
@@ -47,7 +52,7 @@ class CompanyListPage extends ConsumerWidget {
             _CompanyToolbar(
               onSearch: (v) =>
                   ref.read(companySearchProvider.notifier).state = v,
-              onAdd: () => CompanyFormSheet.show(context),
+              onAdd: canWrite ? () => CompanyFormSheet.show(context) : null,
             ),
             const SizedBox(height: 16),
             companiesAsync.when(
@@ -61,13 +66,23 @@ class CompanyListPage extends ConsumerWidget {
               ),
               data: (items) => ResponsiveDataView<Company>(
                 items: items,
-                columns: _buildColumns(context, ref, allProjects),
+                columns: _buildColumns(
+                  context,
+                  ref,
+                  allProjects,
+                  canWrite: canWrite,
+                  canDelete: canDelete,
+                ),
                 emptyMessage: 'Belum ada data perusahaan',
                 onRowTap: (company) => CompanyDetailSheet.show(
                   context,
                   company: company,
-                  onEdit: () => CompanyFormSheet.show(context, company: company),
-                  onDelete: () => _confirmDelete(context, ref, company),
+                  onEdit: canWrite
+                      ? () => CompanyFormSheet.show(context, company: company)
+                      : null,
+                  onDelete: canDelete
+                      ? () => _confirmDelete(context, ref, company)
+                      : null,
                 ),
                 footer: Text(
                   'Showing ${items.length} data out of ${items.length}',
@@ -84,8 +99,10 @@ class CompanyListPage extends ConsumerWidget {
   List<DataColumnDef<Company>> _buildColumns(
     BuildContext context,
     WidgetRef ref,
-    List<Project> allProjects,
-  ) =>
+    List<Project> allProjects, {
+    required bool canWrite,
+    required bool canDelete,
+  }) =>
       [
         DataColumnDef(
           label: 'Nama Instansi',
@@ -136,28 +153,31 @@ class CompanyListPage extends ConsumerWidget {
             );
           },
         ),
-        DataColumnDef(
-          label: 'Action',
-          flex: 2,
-          isAction: true,
-          cell: (context, c) => Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              IconButton(
-                tooltip: 'Edit Perusahaan',
-                onPressed: () => CompanyFormSheet.show(context, company: c),
-                icon: const Icon(Iconsax.edit_2, size: 20),
-                color: AppColors.gray500,
-              ),
-              IconButton(
-                tooltip: 'Hapus Perusahaan',
-                onPressed: () => _confirmDelete(context, ref, c),
-                icon: const Icon(Iconsax.trash, size: 20),
-                color: AppColors.danger,
-              ),
-            ],
+        if (canWrite || canDelete)
+          DataColumnDef(
+            label: 'Action',
+            flex: 2,
+            isAction: true,
+            cell: (context, c) => Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (canWrite)
+                  IconButton(
+                    tooltip: 'Edit Perusahaan',
+                    onPressed: () => CompanyFormSheet.show(context, company: c),
+                    icon: const Icon(Iconsax.edit_2, size: 20),
+                    color: AppColors.gray500,
+                  ),
+                if (canDelete)
+                  IconButton(
+                    tooltip: 'Hapus Perusahaan',
+                    onPressed: () => _confirmDelete(context, ref, c),
+                    icon: const Icon(Iconsax.trash, size: 20),
+                    color: AppColors.danger,
+                  ),
+              ],
+            ),
           ),
-        ),
       ];
 
   Future<void> _confirmDelete(
@@ -185,17 +205,17 @@ class CompanyListPage extends ConsumerWidget {
     );
 
     if (confirm == true) {
-      final success = await ref
-          .read(companyControllerProvider.notifier)
-          .deleteCompany(company.id);
+      final controller = ref.read(companyControllerProvider.notifier);
+      final success = await controller.deleteCompany(company.id);
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
               success
                   ? 'Perusahaan "${company.name}" berhasil dihapus.'
-                  : 'Gagal menghapus data perusahaan.',
+                  : 'Gagal menghapus data perusahaan: ${controller.errorMessage}',
             ),
+            backgroundColor: success ? null : AppColors.danger,
           ),
         );
       }
@@ -207,7 +227,7 @@ class _CompanyToolbar extends StatelessWidget {
   const _CompanyToolbar({required this.onSearch, required this.onAdd});
 
   final ValueChanged<String> onSearch;
-  final VoidCallback onAdd;
+  final VoidCallback? onAdd;
 
   @override
   Widget build(BuildContext context) {
@@ -234,13 +254,21 @@ class _CompanyToolbar extends StatelessWidget {
       child: context.isMobile
           ? Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [search, const SizedBox(height: 12), addButton],
+              children: [
+                search,
+                if (onAdd != null) ...[
+                  const SizedBox(height: 12),
+                  addButton,
+                ],
+              ],
             )
           : Row(
               children: [
                 Expanded(child: search),
-                const SizedBox(width: 12),
-                addButton,
+                if (onAdd != null) ...[
+                  const SizedBox(width: 12),
+                  addButton,
+                ],
               ],
             ),
     );

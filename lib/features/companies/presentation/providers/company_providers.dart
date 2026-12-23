@@ -38,6 +38,12 @@ class CompanyController extends StateNotifier<AsyncValue<void>> {
 
   final Ref _ref;
 
+  String get errorMessage {
+    final err = state.error;
+    if (err == null) return 'Terjadi kesalahan.';
+    return err.toString().replaceFirst('Exception: ', '');
+  }
+
   Future<bool> createCompany(Company company) async {
     state = const AsyncValue.loading();
     try {

@@ -6,7 +6,9 @@ import 'package:mis_app/core/theme/app_colors.dart';
 import 'package:mis_app/core/utils/formatters.dart';
 import 'package:mis_app/core/widgets/status_badge.dart';
 import 'package:mis_app/features/approvals/domain/entities/approval_item.dart';
+import 'package:mis_app/features/approvals/domain/entities/cost_review.dart';
 import 'package:mis_app/features/approvals/presentation/providers/approval_providers.dart';
+import 'package:mis_app/features/approvals/presentation/widget/cost_review_section.dart';
 
 class ApprovalDetailSheet extends ConsumerWidget {
   const ApprovalDetailSheet({super.key, required this.item});
@@ -81,7 +83,46 @@ class ApprovalDetailSheet extends ConsumerWidget {
     );
   }
 
+  /// Pengajuan berisiko tinggi wajib disertai alasan persetujuan.
+  Future<String?> _askApprovalReason(BuildContext context) {
+    var reason = '';
+    return showDialog<String>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setState) => AlertDialog(
+          title: const Text('Alasan Persetujuan'),
+          content: TextField(
+            maxLines: 3,
+            onChanged: (value) => setState(() => reason = value.trim()),
+            decoration: const InputDecoration(
+              labelText: 'Risiko tinggi: mengapa tetap disetujui?',
+            ),
+          ),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text('Batal')),
+            FilledButton(
+              onPressed:
+                  reason.isEmpty ? null : () => Navigator.pop(ctx, reason),
+              child: const Text('Lanjut'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Future<void> _handleApprove(BuildContext context, WidgetRef ref) async {
+    String? note;
+    // Hanya berlaku bila analisis sudah dibuka di panel ini.
+    final provider = costReviewProvider(item.id);
+    if (ref.exists(provider) &&
+        ref.read(provider).valueOrNull?.riskLevel == RiskLevel.high) {
+      note = await _askApprovalReason(context);
+      if (note == null || !context.mounted) return;
+    }
+
     final confirm = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -104,14 +145,16 @@ class ApprovalDetailSheet extends ConsumerWidget {
     if (confirm == true && context.mounted) {
       final success = await ref
           .read(approvalControllerProvider.notifier)
-          .approveCost(item.id);
+          .approveCost(item.id, note: note);
 
       if (context.mounted) {
+        final controller = ref.read(approvalControllerProvider.notifier);
         Navigator.pop(context);
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
             content: Text(success
                 ? 'Pengajuan biaya berhasil disetujui!'
-                : 'Gagal menyetujui pengajuan biaya.')));
+                : 'Gagal menyetujui pengajuan biaya: ${controller.errorMessage}'),
+            backgroundColor: success ? null : AppColors.danger));
       }
     }
   }
@@ -169,13 +212,27 @@ class ApprovalDetailSheet extends ConsumerWidget {
           .rejectCost(item.id, noteCtrl.text.trim());
 
       if (context.mounted) {
+        final controller = ref.read(approvalControllerProvider.notifier);
         Navigator.pop(context);
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
             content: Text(success
                 ? 'Pengajuan biaya berhasil ditolak.'
-                : 'Gagal memproses penolakan biaya.')));
+                : 'Gagal memproses penolakan biaya: ${controller.errorMessage}'),
+            backgroundColor: success ? null : AppColors.danger));
       }
     }
+  }
+
+  String _buildCostBreakdown(ApprovalItem item) {
+    final buffer = StringBuffer(
+        '${Formatters.rupiah(item.unitPrice)} x ${item.quantity}');
+    if (item.frequency > 1) {
+      buffer.write(' x ${item.frequency}');
+    }
+    if (item.period != null && item.period!.isNotEmpty) {
+      buffer.write(' (periode: ${item.period})');
+    }
+    return buffer.toString();
   }
 
   @override
@@ -246,8 +303,17 @@ class ApprovalDetailSheet extends ConsumerWidget {
             _buildRow(
                 icon: Iconsax.calculator,
                 label: 'Rincian Satuan & Jumlah',
-                value:
-                    '${Formatters.rupiah(item.unitPrice)} x ${item.quantity}'),
+                value: _buildCostBreakdown(item)),
+            if (item.frequency > 1)
+              _buildRow(
+                  icon: Iconsax.repeat,
+                  label: 'Frekuensi',
+                  value: '${item.frequency} kali'),
+            if (item.period != null && item.period!.isNotEmpty)
+              _buildRow(
+                  icon: Iconsax.clock,
+                  label: 'Periode',
+                  value: item.period!),
             _buildRow(
                 icon: Iconsax.money_2,
                 label: 'Total Biaya Pengajuan',
@@ -258,10 +324,21 @@ class ApprovalDetailSheet extends ConsumerWidget {
                 icon: Iconsax.calendar_1,
                 label: 'Tanggal Diajukan',
                 value: DateFormat('EEEE, dd MMMM yyyy', 'id_ID')
-                    .format(item.createdAt)),
+                    .format(item.submittedAt ?? item.createdAt)),
+            if (item.approvedAt != null)
+              _buildRow(
+                  icon: Iconsax.tick_circle,
+                  label: item.status == ApprovalStatus.approved
+                      ? 'Tanggal Disetujui'
+                      : 'Tanggal Diputuskan',
+                  value: DateFormat('EEEE, dd MMMM yyyy', 'id_ID')
+                      .format(item.approvedAt!),
+                  valueColor: item.status == ApprovalStatus.approved
+                      ? AppColors.success
+                      : AppColors.danger),
             if (item.status == ApprovalStatus.rejected &&
-                item.rejectionNote != null &&
-                item.rejectionNote!.isNotEmpty) ...[
+                (item.rejectionNote ?? item.statusNote) != null &&
+                (item.rejectionNote ?? item.statusNote)!.isNotEmpty) ...[
               const SizedBox(
                 height: 12,
               ),
@@ -297,7 +374,7 @@ class ApprovalDetailSheet extends ConsumerWidget {
                           height: 2,
                         ),
                         Text(
-                          item.rejectionNote!,
+                          item.rejectionNote ?? item.statusNote!,
                           style: const TextStyle(
                               fontSize: 13, color: AppColors.textBody),
                         )
@@ -310,6 +387,10 @@ class ApprovalDetailSheet extends ConsumerWidget {
             const SizedBox(
               height: 24,
             ),
+            if (item.status == ApprovalStatus.pending) ...[
+              CostReviewSection(costId: item.id),
+              const SizedBox(height: 16),
+            ],
             if (item.status == ApprovalStatus.pending)
               Row(
                 children: [

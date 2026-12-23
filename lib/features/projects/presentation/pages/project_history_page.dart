@@ -213,8 +213,9 @@ class ProjectHistoryPage extends ConsumerWidget {
         DataColumnDef(
             label: 'Event Date',
             flex: 2,
-            cell: (_, p) =>
-                Text(DateFormat('dd MMM yyyy').format(p.eventDate))),
+            cell: (_, p) => Text(p.eventDate != null
+                ? DateFormat('dd MMM yyyy').format(p.eventDate!)
+                : '-')),
         DataColumnDef(
             label: 'Status',
             flex: 2,

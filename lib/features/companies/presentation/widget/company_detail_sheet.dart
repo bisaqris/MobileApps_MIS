@@ -14,19 +14,19 @@ class CompanyDetailSheet extends ConsumerWidget {
   const CompanyDetailSheet({
     super.key,
     required this.company,
-    required this.onEdit,
-    required this.onDelete,
+    this.onEdit,
+    this.onDelete,
   });
 
   final Company company;
-  final VoidCallback onEdit;
-  final VoidCallback onDelete;
+  final VoidCallback? onEdit;
+  final VoidCallback? onDelete;
 
   static Future<void> show(
     BuildContext context, {
     required Company company,
-    required VoidCallback onEdit,
-    required VoidCallback onDelete,
+    VoidCallback? onEdit,
+    VoidCallback? onDelete,
   }) {
     return showModalBottomSheet(
       context: context,
@@ -185,45 +185,49 @@ class CompanyDetailSheet extends ConsumerWidget {
               },
             ),
             const SizedBox(height: 24),
-            Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: () {
-                      Navigator.pop(context);
-                      onDelete();
-                    },
-                    icon: const Icon(
-                      Iconsax.trash,
-                      size: 18,
-                      color: AppColors.danger,
+            if (onDelete != null || onEdit != null)
+              Row(
+                children: [
+                  if (onDelete != null)
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: () {
+                          Navigator.pop(context);
+                          onDelete!();
+                        },
+                        icon: const Icon(
+                          Iconsax.trash,
+                          size: 18,
+                          color: AppColors.danger,
+                        ),
+                        label: const Text(
+                          'Hapus',
+                          style: TextStyle(color: AppColors.danger),
+                        ),
+                        style: OutlinedButton.styleFrom(
+                          side: const BorderSide(color: AppColors.danger),
+                          padding: const EdgeInsets.symmetric(vertical: 14),
+                        ),
+                      ),
                     ),
-                    label: const Text(
-                      'Hapus',
-                      style: TextStyle(color: AppColors.danger),
+                  if (onDelete != null && onEdit != null)
+                    const SizedBox(width: 12),
+                  if (onEdit != null)
+                    Expanded(
+                      child: FilledButton.icon(
+                        onPressed: () {
+                          Navigator.pop(context);
+                          onEdit!();
+                        },
+                        icon: const Icon(Iconsax.edit_2, size: 18),
+                        label: const Text('Edit Perusahaan'),
+                        style: FilledButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(vertical: 14),
+                        ),
+                      ),
                     ),
-                    style: OutlinedButton.styleFrom(
-                      side: const BorderSide(color: AppColors.danger),
-                      padding: const EdgeInsets.symmetric(vertical: 14),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: FilledButton.icon(
-                    onPressed: () {
-                      Navigator.pop(context);
-                      onEdit();
-                    },
-                    icon: const Icon(Iconsax.edit_2, size: 18),
-                    label: const Text('Edit Perusahaan'),
-                    style: FilledButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(vertical: 14),
-                    ),
-                  ),
-                ),
-              ],
-            ),
+                ],
+              ),
           ],
         ),
       ),
@@ -319,7 +323,7 @@ class _ProjectCardTile extends StatelessWidget {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      '${project.category.label} • ${Formatters.rupiah(project.contractValue)} • ${Formatters.date(project.eventDate)}',
+                      '${project.category.label} • ${Formatters.rupiah(project.contractValue)} • ${project.referenceDate == DateTime.fromMillisecondsSinceEpoch(0) ? '-' : Formatters.date(project.referenceDate)}',
                       style: const TextStyle(
                         fontSize: 12,
                         color: AppColors.gray500,

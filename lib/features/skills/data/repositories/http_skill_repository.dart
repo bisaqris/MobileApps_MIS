@@ -1,5 +1,6 @@
 import 'package:dio/dio.dart';
 
+import '../../../../core/network/api_response.dart';
 import '../../domain/entities/skill.dart';
 import '../../domain/repositories/skill_repository.dart';
 import 'skill_model.dart';
@@ -30,51 +31,55 @@ class HttpSkillRepository implements SkillRepository {
       if (q.isEmpty) return items;
       return items.where((s) => s.name.toLowerCase().contains(q)).toList();
     } on DioException catch (e) {
-      throw Exception(
-        'Gagal mengambil data skill: ${e.response?.statusMessage ?? e.message}',
-      );
-    } catch (e) {
-      throw Exception('Terjadi kesalahan tidak terduga: $e');
+      throw Exception(extractApiErrorMessage(
+        e,
+        fallback: 'Gagal mengambil data skill.',
+      ));
     }
   }
 
   @override
-  Future<Skill> createSkill(String name) async {
+  Future<Skill> createSkill(String name, {bool isActive = true}) async {
     try {
       final response = await dio.post<dynamic>(
         '/manpower/skills',
-        data: {'name': name.trim()},
+        data: {'name': name.trim(), 'isActive': isActive},
       );
-      final data = response.data;
-      if (data is Map<String, dynamic>) {
-        final payload = data.containsKey('data') ? data['data'] : data;
-        return SkillModel.fromJson(payload as Map<String, dynamic>);
+      final payload = unwrapApiData(response.data);
+      if (payload is Map<String, dynamic>) {
+        return SkillModel.fromJson(payload);
       }
-      return Skill(id: '', name: name.trim(), createdAt: DateTime.now());
+      return Skill(
+          id: '',
+          name: name.trim(),
+          isActive: isActive,
+          createdAt: DateTime.now());
     } on DioException catch (e) {
-      throw Exception(
-        'Gagal menambah skill: ${e.response?.data ?? e.message}',
-      );
+      throw Exception(extractApiErrorMessage(
+        e,
+        fallback: 'Gagal menambah skill.',
+      ));
     }
   }
 
   @override
-  Future<Skill> updateSkill(String id, String name) async {
+  Future<Skill> updateSkill(String id, String name,
+      {bool isActive = true}) async {
     try {
       final response = await dio.patch<dynamic>(
         '/manpower/skills/$id',
-        data: {'name': name.trim()},
+        data: {'name': name.trim(), 'isActive': isActive},
       );
-      final data = response.data;
-      if (data is Map<String, dynamic>) {
-        final payload = data.containsKey('data') ? data['data'] : data;
-        return SkillModel.fromJson(payload as Map<String, dynamic>);
+      final payload = unwrapApiData(response.data);
+      if (payload is Map<String, dynamic>) {
+        return SkillModel.fromJson(payload);
       }
-      return Skill(id: id, name: name.trim(), updatedAt: DateTime.now());
+      return Skill(id: id, name: name.trim(), isActive: isActive);
     } on DioException catch (e) {
-      throw Exception(
-        'Gagal memperbarui skill: ${e.response?.data ?? e.message}',
-      );
+      throw Exception(extractApiErrorMessage(
+        e,
+        fallback: 'Gagal memperbarui skill.',
+      ));
     }
   }
 
@@ -83,10 +88,10 @@ class HttpSkillRepository implements SkillRepository {
     try {
       await dio.delete<dynamic>('/manpower/skills/$id');
     } on DioException catch (e) {
-      throw Exception(
-        'Gagal menghapus skill: ${e.response?.data ?? e.message}',
-      );
+      throw Exception(extractApiErrorMessage(
+        e,
+        fallback: 'Gagal menghapus skill.',
+      ));
     }
   }
 }
-

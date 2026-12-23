@@ -5,4 +5,8 @@ abstract class ClientRepository {
   Future<void> createClient(Client client);
   Future<void> updateClient(Client client);
   Future<void> deleteClient(String id);
+
+  /// Impor massal baris client. Tiap baris: `companyName`, `name`, serta
+  /// opsional `email`, `phone`, `address`. Mengembalikan jumlah baris diimpor.
+  Future<int> importClients(List<Map<String, dynamic>> items);
 }

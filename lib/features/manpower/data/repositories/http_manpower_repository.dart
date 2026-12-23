@@ -1,5 +1,6 @@
 import 'package:dio/dio.dart';
 
+import '../../../../core/network/api_response.dart';
 import '../../domain/entities/manpower.dart';
 import '../../domain/repositories/manpower_repository.dart';
 import 'manpower_model.dart';
@@ -10,16 +11,14 @@ class HttpManpowerRepository implements ManpowerRepository {
   final Dio dio;
 
   @override
-  Future<List<Manpower>> fetchManpower({
-    String query = '',
-    ManpowerAvailability? availability,
-  }) async {
+  Future<List<Manpower>> fetchManpower({String query = ''}) async {
     try {
       final response = await dio.get<dynamic>(
         '/manpower',
-        queryParameters: query.trim().isNotEmpty
-            ? {'search': query.trim(), 'limit': 100}
-            : {'limit': 100},
+        queryParameters: {
+          'limit': 100,
+          if (query.trim().isNotEmpty) 'search': query.trim(),
+        },
       );
       final data = response.data;
       List<dynamic> list = const [];
@@ -30,18 +29,14 @@ class HttpManpowerRepository implements ManpowerRepository {
         list = data['data'] as List;
       }
 
-      final items = list
+      return list
           .map((item) => ManpowerModel.fromJson(item as Map<String, dynamic>))
           .toList();
-
-      if (availability == null) return items;
-      return items.where((m) => m.availability == availability).toList();
     } on DioException catch (e) {
-      throw Exception(
-        'Gagal mengambil data manpower: ${e.response?.statusMessage ?? e.message}',
-      );
-    } catch (e) {
-      throw Exception('Terjadi kesalahan tidak terduga: $e');
+      throw Exception(extractApiErrorMessage(
+        e,
+        fallback: 'Gagal mengambil data manpower.',
+      ));
     }
   }
 
@@ -49,16 +44,16 @@ class HttpManpowerRepository implements ManpowerRepository {
   Future<Manpower> getManpowerById(String id) async {
     try {
       final response = await dio.get<dynamic>('/manpower/$id');
-      final data = response.data;
-      if (data is Map<String, dynamic>) {
-        final payload = data.containsKey('data') ? data['data'] : data;
-        return ManpowerModel.fromJson(payload as Map<String, dynamic>);
+      final payload = unwrapApiData(response.data);
+      if (payload is Map<String, dynamic>) {
+        return ManpowerModel.fromJson(payload);
       }
       throw Exception('Format data manpower tidak valid.');
     } on DioException catch (e) {
-      throw Exception(
-        'Gagal memuat detail manpower: ${e.response?.statusMessage ?? e.message}',
-      );
+      throw Exception(extractApiErrorMessage(
+        e,
+        fallback: 'Gagal memuat detail manpower.',
+      ));
     }
   }
 
@@ -70,15 +65,8 @@ class HttpManpowerRepository implements ManpowerRepository {
         '/manpower',
         data: model.toUpsertJson(),
       );
-
-      String? createdId;
-      final data = response.data;
-      if (data is Map<String, dynamic>) {
-        final payload = data.containsKey('data') ? data['data'] : data;
-        if (payload is Map) {
-          createdId = payload['id']?.toString();
-        }
-      }
+      final payload = unwrapApiData(response.data);
+      final createdId = payload is Map ? payload['id']?.toString() : null;
 
       if (createdId != null &&
           createdId.isNotEmpty &&
@@ -89,9 +77,10 @@ class HttpManpowerRepository implements ManpowerRepository {
         );
       }
     } on DioException catch (e) {
-      throw Exception(
-        'Gagal menambah manpower: ${e.response?.data ?? e.message}',
-      );
+      throw Exception(extractApiErrorMessage(
+        e,
+        fallback: 'Gagal menambah manpower.',
+      ));
     }
   }
 
@@ -103,17 +92,16 @@ class HttpManpowerRepository implements ManpowerRepository {
         '/manpower/${manpower.id}',
         data: model.toUpsertJson(),
       );
-
-      if (manpower.skillIds.isNotEmpty) {
-        await dio.put<dynamic>(
-          '/manpower/${manpower.id}/skills',
-          data: {'skillIds': manpower.skillIds},
-        );
-      }
-    } on DioException catch (e) {
-      throw Exception(
-        'Gagal memperbarui manpower: ${e.response?.data ?? e.message}',
+      // Selalu sinkronkan relasi skill, termasuk saat dikosongkan.
+      await dio.put<dynamic>(
+        '/manpower/${manpower.id}/skills',
+        data: {'skillIds': manpower.skillIds},
       );
+    } on DioException catch (e) {
+      throw Exception(extractApiErrorMessage(
+        e,
+        fallback: 'Gagal memperbarui manpower.',
+      ));
     }
   }
 
@@ -122,10 +110,10 @@ class HttpManpowerRepository implements ManpowerRepository {
     try {
       await dio.delete<dynamic>('/manpower/$id');
     } on DioException catch (e) {
-      throw Exception(
-        'Gagal menghapus manpower: ${e.response?.data ?? e.message}',
-      );
+      throw Exception(extractApiErrorMessage(
+        e,
+        fallback: 'Gagal menghapus manpower.',
+      ));
     }
   }
 }
-

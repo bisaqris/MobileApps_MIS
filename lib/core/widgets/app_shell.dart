@@ -8,6 +8,7 @@ import '../../features/auth/domain/entities/user.dart';
 import '../../features/auth/presentation/providers/auth_notifier.dart';
 import '../responsive/breakpoints.dart';
 import '../theme/app_colors.dart';
+import 'app_logo.dart';
 
 class _MenuItem {
   const _MenuItem(this.label, this.icon, this.path, {this.allowedRoles});
@@ -141,9 +142,13 @@ class AppShell extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(
         automaticallyImplyLeading: false,
-        title: const Text(
-          'Makromedia',
-          style: TextStyle(fontWeight: FontWeight.w600),
+        title: const Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            AppLogo(size: 28, borderRadius: 8),
+            SizedBox(width: 10),
+            Text('Makromedia', style: TextStyle(fontWeight: FontWeight.w600)),
+          ],
         ),
         actions: [
           Padding(
@@ -354,23 +359,7 @@ class _Sidebar extends StatelessWidget {
               children: [
 
                 Row(children: [
-                  Container(
-                    width: 48,
-                    height: 48,
-                    decoration: BoxDecoration(
-                      color: AppColors.primary,
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    alignment: Alignment.center,
-                    child: const Text(
-                      'M',
-                      style: TextStyle(
-                        color: AppColors.white,
-                        fontSize: 24,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
+                  const AppLogo(size: 48),
                   const SizedBox(width: 12),
                   Text(
                     'Makromedia',

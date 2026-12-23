@@ -11,7 +11,6 @@ class ManpowerModel extends Manpower {
     super.skills = const [],
     super.skillIds = const [],
     super.employmentStatus = EmploymentStatus.freelance,
-    super.availability = ManpowerAvailability.available,
     super.standardRate,
     super.createdAt,
   });
@@ -27,7 +26,6 @@ class ManpowerModel extends Manpower {
       skills: m.skills,
       skillIds: m.skillIds,
       employmentStatus: m.employmentStatus,
-      availability: m.availability,
       standardRate: m.standardRate,
       createdAt: m.createdAt,
     );
@@ -91,8 +89,6 @@ class ManpowerModel extends Manpower {
       _ => EmploymentStatus.freelance,
     };
 
-    final availability = _parseAvailability(json);
-
     final rawRate = json['standardRate'] ?? json['standard_rate'];
     final standardRate =
         rawRate != null ? num.tryParse(rawRate.toString())?.toInt() : null;
@@ -111,53 +107,25 @@ class ManpowerModel extends Manpower {
       skills: parsedSkills,
       skillIds: parsedSkillIds,
       employmentStatus: employmentStatus,
-      availability: availability,
       standardRate: standardRate,
       createdAt: createdAt,
     );
   }
 
-  static ManpowerAvailability _parseAvailability(Map<String, dynamic> json) {
-    final rawAvail =
-        (json['availability'] ?? json['availabilityStatus'] ?? '')
-            .toString()
-            .toUpperCase();
-    if (rawAvail == 'ON_PROJECT' || rawAvail == 'BUSY' || rawAvail == 'ASSIGNED') {
-      return ManpowerAvailability.onProject;
-    }
-    if (rawAvail == 'AVAILABLE') {
-      return ManpowerAvailability.available;
-    }
-    if (json['isAvailable'] is bool) {
-      return (json['isAvailable'] as bool)
-          ? ManpowerAvailability.available
-          : ManpowerAvailability.onProject;
-    }
-    final activeCount = int.tryParse(
-          (json['activeProjectCount'] ?? json['active_project_count'] ?? '0')
-              .toString(),
-        ) ??
-        0;
-    if (activeCount > 0) {
-      return ManpowerAvailability.onProject;
-    }
-    return ManpowerAvailability.available;
-  }
-
-  /// Sesuai `UpsertManpowerDto` di Backend_Makromedia-Integrated-System.
+  /// Sesuai `UpsertManpowerDto`. `skill` selalu dikirim (string kosong untuk
+  /// mengosongkan); relasi skill master disinkronkan lewat `PUT /:id/skills`.
   Map<String, dynamic> toUpsertJson() {
     return {
       'name': name.trim(),
       if (role.trim().isNotEmpty) 'position': role.trim(),
       if (positionId != null && positionId!.isNotEmpty)
         'positionId': positionId,
-      if (email != null && email!.trim().isNotEmpty) 'email': email!.trim(),
+      'email': (email == null || email!.trim().isEmpty) ? null : email!.trim(),
       if (phone.trim().isNotEmpty) 'phone': phone.trim(),
-      if (skills.isNotEmpty) 'skill': skills.join(', '),
+      'skill': skills.join(', '),
       'employmentStatus': employmentStatus.apiValue,
       if (standardRate != null && standardRate! >= 0)
         'standardRate': standardRate,
     };
   }
 }
-

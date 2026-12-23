@@ -2,11 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:iconsax_flutter/iconsax_flutter.dart';
 
+import '../../../../core/auth/access.dart';
 import '../../../../core/responsive/breakpoints.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/utils/formatters.dart';
 import '../../../../core/widgets/responsive_data_view.dart';
 import '../../../../core/widgets/status_badge.dart';
+import '../../../auth/presentation/providers/auth_notifier.dart';
 import '../../domain/entities/skill.dart';
 import '../providers/skill_providers.dart';
 
@@ -16,6 +18,8 @@ class SkillListPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final skillsAsync = ref.watch(skillsProvider);
+    final role = ref.watch(authProvider).user?.role;
+    final canWrite = Access.canWriteSkill(role);
     final pad = context.pagePadding;
 
     return RefreshIndicator(
@@ -39,7 +43,9 @@ class SkillListPage extends ConsumerWidget {
             _SkillToolbar(
               onSearch: (v) =>
                   ref.read(skillSearchProvider.notifier).state = v,
-              onAdd: () => _showSkillFormDialog(context, ref),
+              onAdd: canWrite
+                  ? () => _showSkillFormDialog(context, ref)
+                  : null,
             ),
             const SizedBox(height: 16),
             skillsAsync.when(
@@ -49,14 +55,17 @@ class SkillListPage extends ConsumerWidget {
               ),
               error: (e, _) => Padding(
                 padding: const EdgeInsets.all(24),
-                child: Text('Gagal memuat data skill: $e'),
+                child: Text(
+                  e.toString().replaceFirst('Exception: ', ''),
+                  style: const TextStyle(color: AppColors.danger),
+                ),
               ),
               data: (items) => ResponsiveDataView<Skill>(
                 items: items,
-                columns: _buildColumns(context, ref),
+                columns: _buildColumns(context, ref, canWrite: canWrite),
                 emptyMessage: 'Belum ada data skill',
                 footer: Text(
-                  'Showing ${items.length} data out of ${items.length}',
+                  'Menampilkan ${items.length} skill',
                   style: Theme.of(context).textTheme.bodySmall,
                 ),
               ),
@@ -69,8 +78,9 @@ class SkillListPage extends ConsumerWidget {
 
   List<DataColumnDef<Skill>> _buildColumns(
     BuildContext context,
-    WidgetRef ref,
-  ) =>
+    WidgetRef ref, {
+    required bool canWrite,
+  }) =>
       [
         DataColumnDef(
           label: 'Nama Skill',
@@ -103,11 +113,11 @@ class SkillListPage extends ConsumerWidget {
           ),
         ),
         DataColumnDef(
-          label: 'Tag',
+          label: 'Status',
           flex: 2,
           cell: (_, skill) => StatusBadge(
-            label: skill.name,
-            tone: BadgeTone.info,
+            label: skill.isActive ? 'Aktif' : 'Nonaktif',
+            tone: skill.isActive ? BadgeTone.success : BadgeTone.neutral,
           ),
         ),
         DataColumnDef(
@@ -117,29 +127,30 @@ class SkillListPage extends ConsumerWidget {
             skill.createdAt != null ? Formatters.date(skill.createdAt!) : '-',
           ),
         ),
-        DataColumnDef(
-          label: 'Action',
-          flex: 2,
-          isAction: true,
-          cell: (context, skill) => Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              IconButton(
-                tooltip: 'Edit Skill',
-                onPressed: () =>
-                    _showSkillFormDialog(context, ref, skill: skill),
-                icon: const Icon(Iconsax.edit_2, size: 20),
-                color: AppColors.gray500,
-              ),
-              IconButton(
-                tooltip: 'Hapus Skill',
-                onPressed: () => _confirmDelete(context, ref, skill),
-                icon: const Icon(Iconsax.trash, size: 20),
-                color: AppColors.danger,
-              ),
-            ],
+        if (canWrite)
+          DataColumnDef(
+            label: 'Action',
+            flex: 2,
+            isAction: true,
+            cell: (context, skill) => Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                IconButton(
+                  tooltip: 'Edit Skill',
+                  onPressed: () =>
+                      _showSkillFormDialog(context, ref, skill: skill),
+                  icon: const Icon(Iconsax.edit_2, size: 20),
+                  color: AppColors.gray500,
+                ),
+                IconButton(
+                  tooltip: 'Hapus Skill',
+                  onPressed: () => _confirmDelete(context, ref, skill),
+                  icon: const Icon(Iconsax.trash, size: 20),
+                  color: AppColors.danger,
+                ),
+              ],
+            ),
           ),
-        ),
       ];
 
   Future<void> _showSkillFormDialog(
@@ -178,16 +189,17 @@ class SkillListPage extends ConsumerWidget {
     );
 
     if (confirm == true) {
-      final success =
-          await ref.read(skillControllerProvider.notifier).deleteSkill(skill.id);
+      final controller = ref.read(skillControllerProvider.notifier);
+      final success = await controller.deleteSkill(skill.id);
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
               success
                   ? 'Skill "${skill.name}" berhasil dihapus.'
-                  : 'Gagal menghapus skill.',
+                  : 'Gagal menghapus skill: ${controller.errorMessage}',
             ),
+            backgroundColor: success ? null : AppColors.danger,
           ),
         );
       }
@@ -199,7 +211,7 @@ class _SkillToolbar extends StatelessWidget {
   const _SkillToolbar({required this.onSearch, required this.onAdd});
 
   final ValueChanged<String> onSearch;
-  final VoidCallback onAdd;
+  final VoidCallback? onAdd;
 
   @override
   Widget build(BuildContext context) {
@@ -226,13 +238,21 @@ class _SkillToolbar extends StatelessWidget {
       child: context.isMobile
           ? Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [search, const SizedBox(height: 12), addButton],
+              children: [
+                search,
+                if (onAdd != null) ...[
+                  const SizedBox(height: 12),
+                  addButton,
+                ],
+              ],
             )
           : Row(
               children: [
                 Expanded(child: search),
-                const SizedBox(width: 12),
-                addButton,
+                if (onAdd != null) ...[
+                  const SizedBox(width: 12),
+                  addButton,
+                ],
               ],
             ),
     );
@@ -251,11 +271,13 @@ class _SkillFormDialog extends ConsumerStatefulWidget {
 class _SkillFormDialogState extends ConsumerState<_SkillFormDialog> {
   final _formKey = GlobalKey<FormState>();
   late final TextEditingController _nameCtrl;
+  late bool _isActive;
 
   @override
   void initState() {
     super.initState();
     _nameCtrl = TextEditingController(text: widget.skill?.name ?? '');
+    _isActive = widget.skill?.isActive ?? true;
   }
 
   @override
@@ -271,8 +293,9 @@ class _SkillFormDialogState extends ConsumerState<_SkillFormDialog> {
     final controller = ref.read(skillControllerProvider.notifier);
     final trimmedName = _nameCtrl.text.trim();
     final success = isEdit
-        ? await controller.updateSkill(widget.skill!.id, trimmedName)
-        : await controller.createSkill(trimmedName);
+        ? await controller.updateSkill(widget.skill!.id, trimmedName,
+            isActive: _isActive)
+        : await controller.createSkill(trimmedName, isActive: _isActive);
 
     if (!mounted) return;
     if (success) {
@@ -288,12 +311,10 @@ class _SkillFormDialogState extends ConsumerState<_SkillFormDialog> {
         ),
       );
     } else {
-      final err = ref.read(skillControllerProvider).error;
       ScaffoldMessenger.maybeOf(context)?.showSnackBar(
         SnackBar(
-          content: Text(
-            'Gagal menyimpan skill: ${err ?? "cek koneksi Anda"}',
-          ),
+          content: Text('Gagal menyimpan skill: ${controller.errorMessage}'),
+          backgroundColor: AppColors.danger,
         ),
       );
     }
@@ -310,27 +331,39 @@ class _SkillFormDialogState extends ConsumerState<_SkillFormDialog> {
         width: 380,
         child: Form(
           key: _formKey,
-          child: TextFormField(
-            controller: _nameCtrl,
-            autofocus: true,
-            textInputAction: TextInputAction.done,
-            onFieldSubmitted: (_) {
-              if (!isLoading) _submit();
-            },
-            decoration: const InputDecoration(
-              labelText: 'Nama Keahlian / Skill',
-              hintText: 'Contoh: Videography, Drone Pilot',
-              prefixIcon: Icon(Iconsax.star),
-            ),
-            validator: (v) {
-              if (v == null || v.trim().isEmpty) {
-                return 'Nama skill wajib diisi';
-              }
-              if (v.trim().length > 80) {
-                return 'Maksimal 80 karakter';
-              }
-              return null;
-            },
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextFormField(
+                controller: _nameCtrl,
+                autofocus: true,
+                textInputAction: TextInputAction.done,
+                onFieldSubmitted: (_) {
+                  if (!isLoading) _submit();
+                },
+                decoration: const InputDecoration(
+                  labelText: 'Nama Keahlian / Skill',
+                  hintText: 'Contoh: Videography, Drone Pilot',
+                  prefixIcon: Icon(Iconsax.star),
+                ),
+                validator: (v) {
+                  if (v == null || v.trim().isEmpty) {
+                    return 'Nama skill wajib diisi';
+                  }
+                  if (v.trim().length > 80) {
+                    return 'Maksimal 80 karakter';
+                  }
+                  return null;
+                },
+              ),
+              const SizedBox(height: 8),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Status Aktif'),
+                value: _isActive,
+                onChanged: (v) => setState(() => _isActive = v),
+              ),
+            ],
           ),
         ),
       ),
@@ -356,4 +389,3 @@ class _SkillFormDialogState extends ConsumerState<_SkillFormDialog> {
     );
   }
 }
-

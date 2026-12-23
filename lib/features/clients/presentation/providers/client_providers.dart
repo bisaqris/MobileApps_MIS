@@ -11,9 +11,24 @@ final clientRepositoryProvider = Provider<ClientRepository>((ref) {
 
 final clientSearchProvider = StateProvider<String>((ref) => '');
 
-final clientsProvider = FutureProvider.autoDispose<List<Client>>((ref) {
-  final query = ref.watch(clientSearchProvider);
-  return ref.watch(clientRepositoryProvider).fetchClients(query: query);
+/// Seluruh client dari server (tanpa filter).
+final allClientsProvider = FutureProvider.autoDispose<List<Client>>((ref) {
+  return ref.watch(clientRepositoryProvider).fetchClients();
+});
+
+/// Filter pencarian dilakukan lokal karena `GET /clients` mengabaikan query
+/// `search` (pencarian dilakukan di sisi aplikasi).
+final clientsProvider = FutureProvider.autoDispose<List<Client>>((ref) async {
+  final query = ref.watch(clientSearchProvider).trim().toLowerCase();
+  final all = await ref.watch(allClientsProvider.future);
+  if (query.isEmpty) return all;
+  return all.where((c) {
+    return c.name.toLowerCase().contains(query) ||
+        (c.companyName?.toLowerCase().contains(query) ?? false) ||
+        c.email.toLowerCase().contains(query) ||
+        c.phone.toLowerCase().contains(query) ||
+        (c.address?.toLowerCase().contains(query) ?? false);
+  }).toList();
 });
 
 final clientControllerProvider =
@@ -26,11 +41,22 @@ class ClientController extends StateNotifier<AsyncValue<void>> {
 
   final Ref _ref;
 
+  String get errorMessage {
+    final err = state.error;
+    if (err == null) return 'Terjadi kesalahan.';
+    return err.toString().replaceFirst('Exception: ', '');
+  }
+
+  void _invalidate() {
+    _ref.invalidate(allClientsProvider);
+    _ref.invalidate(clientsProvider);
+  }
+
   Future<bool> createClient(Client client) async {
     state = const AsyncValue.loading();
     try {
       await _ref.read(clientRepositoryProvider).createClient(client);
-      _ref.invalidate(clientsProvider);
+      _invalidate();
       state = const AsyncValue.data(null);
       return true;
     } catch (e, st) {
@@ -43,7 +69,7 @@ class ClientController extends StateNotifier<AsyncValue<void>> {
     state = const AsyncValue.loading();
     try {
       await _ref.read(clientRepositoryProvider).updateClient(client);
-      _ref.invalidate(clientsProvider);
+      _invalidate();
       state = const AsyncValue.data(null);
       return true;
     } catch (e, st) {
@@ -56,12 +82,26 @@ class ClientController extends StateNotifier<AsyncValue<void>> {
     state = const AsyncValue.loading();
     try {
       await _ref.read(clientRepositoryProvider).deleteClient(id);
-      _ref.invalidate(clientsProvider);
+      _invalidate();
       state = const AsyncValue.data(null);
       return true;
     } catch (e, st) {
       state = AsyncValue.error(e, st);
       return false;
+    }
+  }
+
+  Future<int> importClients(List<Map<String, dynamic>> items) async {
+    state = const AsyncValue.loading();
+    try {
+      final imported =
+          await _ref.read(clientRepositoryProvider).importClients(items);
+      _invalidate();
+      state = const AsyncValue.data(null);
+      return imported;
+    } catch (e, st) {
+      state = AsyncValue.error(e, st);
+      return -1;
     }
   }
 }

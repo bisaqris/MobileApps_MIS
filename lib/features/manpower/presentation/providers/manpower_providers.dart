@@ -6,7 +6,7 @@ import '../../data/repositories/mock_manpower_repository.dart';
 import '../../domain/entities/manpower.dart';
 import '../../domain/repositories/manpower_repository.dart';
 
-// Set ke 'false' jika URL backend sudah aktif kembali
+// Set ke 'true' hanya untuk pengembangan offline
 const bool _useMockData = false;
 
 final manpowerRepositoryProvider = Provider<ManpowerRepository>((ref) {
@@ -19,15 +19,9 @@ final manpowerRepositoryProvider = Provider<ManpowerRepository>((ref) {
 
 final manpowerSearchProvider = StateProvider<String>((ref) => '');
 
-final manpowerAvailabilityFilterProvider =
-    StateProvider<ManpowerAvailability?>((ref) => null);
-
 final manpowerListProvider = FutureProvider.autoDispose<List<Manpower>>((ref) {
   final query = ref.watch(manpowerSearchProvider);
-  final availability = ref.watch(manpowerAvailabilityFilterProvider);
-  return ref
-      .watch(manpowerRepositoryProvider)
-      .fetchManpower(query: query, availability: availability);
+  return ref.watch(manpowerRepositoryProvider).fetchManpower(query: query);
 });
 
 final manpowerControllerProvider =
@@ -39,6 +33,12 @@ class ManpowerController extends StateNotifier<AsyncValue<void>> {
   ManpowerController(this._ref) : super(const AsyncValue.data(null));
 
   final Ref _ref;
+
+  String get errorMessage {
+    final err = state.error;
+    if (err == null) return 'Terjadi kesalahan.';
+    return err.toString().replaceFirst('Exception: ', '');
+  }
 
   Future<bool> createManpower(Manpower manpower) async {
     state = const AsyncValue.loading();
@@ -79,4 +79,3 @@ class ManpowerController extends StateNotifier<AsyncValue<void>> {
     }
   }
 }
-
