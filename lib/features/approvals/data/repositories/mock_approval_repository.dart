@@ -1,6 +1,7 @@
 import 'package:mis_app/features/approvals/domain/repositories/approval_repository.dart';
 
 import '../../domain/entities/approval_item.dart';
+import '../../domain/entities/cost_review.dart';
 
 class MockApprovalRepository implements ApprovalRepository {
   static final _data = <ApprovalItem>[
@@ -91,7 +92,7 @@ class MockApprovalRepository implements ApprovalRepository {
   }
 
     @override
-  Future<void> approveCost(String id) async {
+  Future<void> approveCost(String id, {String? note}) async {
     await Future<void>.delayed(const Duration(milliseconds: 300));
     final index = _data.indexWhere((item) => item.id == id);
     if (index != -1) {
@@ -111,6 +112,21 @@ class MockApprovalRepository implements ApprovalRepository {
         createdAt: old.createdAt,
       );
     }
+  }
+
+  @override
+  Future<CostReview> fetchReview(String id) async {
+    await Future<void>.delayed(const Duration(milliseconds: 200));
+    return const CostReview(
+      riskLevel: RiskLevel.medium,
+      findings: [
+        CostFinding(
+          severity: RiskLevel.medium,
+          message: 'Contoh temuan (data mock).',
+        ),
+      ],
+      observations: [AiObservation(text: 'Contoh saran (data mock).')],
+    );
   }
 
   @override
