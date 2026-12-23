@@ -1,7 +1,9 @@
 import 'package:dio/dio.dart';
+import 'package:mis_app/core/network/api_endpoints.dart';
 import 'package:mis_app/core/network/api_response.dart';
 import 'package:mis_app/features/approvals/data/repositories/approval_model.dart';
 import 'package:mis_app/features/approvals/domain/entities/approval_item.dart';
+import 'package:mis_app/features/approvals/domain/entities/cost_review.dart';
 import 'package:mis_app/features/approvals/domain/repositories/approval_repository.dart';
 
 class HttpApprovalRepository implements ApprovalRepository {
@@ -66,9 +68,29 @@ class HttpApprovalRepository implements ApprovalRepository {
   }
 
   @override
-  Future<void> approveCost(String id) async {
+  Future<CostReview> fetchReview(String id) async {
     try {
-      await dio.patch('/production-costs/$id/approve');
+      final response = await dio.get<dynamic>(
+        ApiEndpoints.productionCostReview(id),
+        // Mode agent bisa berjalan lebih lama dari timeout global 15 detik.
+        options: Options(receiveTimeout: const Duration(seconds: 60)),
+      );
+      final data = unwrapApiData(response.data);
+      if (data is Map<String, dynamic>) return CostReview.fromJson(data);
+      throw Exception('Format analisis tidak valid.');
+    } on DioException catch (e) {
+      throw Exception(extractApiErrorMessage(
+        e,
+        fallback: 'Gagal memuat analisis pengajuan.',
+      ));
+    }
+  }
+
+  @override
+  Future<void> approveCost(String id, {String? note}) async {
+    try {
+      await dio.patch('/production-costs/$id/approve',
+          data: note == null ? null : {'note': note});
     } on DioException catch (e) {
       throw Exception(extractApiErrorMessage(
         e,
