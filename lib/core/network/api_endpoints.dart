@@ -77,6 +77,8 @@ abstract final class ApiEndpoints {
   static String productionCostsByProject(String projectId) =>
       '/production-costs/project/$projectId';
   static String productionCostById(String id) => '/production-costs/$id';
+  static String productionCostReview(String id) =>
+      '/production-costs/$id/review';
   static String productionCostSubmit(String id) =>
       '/production-costs/$id/submit';
   static String productionCostApprove(String id) =>

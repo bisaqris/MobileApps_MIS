@@ -1,4 +1,4 @@
-# Makromedia Integrated Mobile Apps
+# Makromedia Information Mobile Apps
 
 A new Flutter project.
 
