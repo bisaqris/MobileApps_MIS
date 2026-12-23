@@ -6,7 +6,9 @@ import 'package:mis_app/core/theme/app_colors.dart';
 import 'package:mis_app/core/utils/formatters.dart';
 import 'package:mis_app/core/widgets/status_badge.dart';
 import 'package:mis_app/features/approvals/domain/entities/approval_item.dart';
+import 'package:mis_app/features/approvals/domain/entities/cost_review.dart';
 import 'package:mis_app/features/approvals/presentation/providers/approval_providers.dart';
+import 'package:mis_app/features/approvals/presentation/widget/cost_review_section.dart';
 
 class ApprovalDetailSheet extends ConsumerWidget {
   const ApprovalDetailSheet({super.key, required this.item});
@@ -81,7 +83,46 @@ class ApprovalDetailSheet extends ConsumerWidget {
     );
   }
 
+  /// Pengajuan berisiko tinggi wajib disertai alasan persetujuan.
+  Future<String?> _askApprovalReason(BuildContext context) {
+    var reason = '';
+    return showDialog<String>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setState) => AlertDialog(
+          title: const Text('Alasan Persetujuan'),
+          content: TextField(
+            maxLines: 3,
+            onChanged: (value) => setState(() => reason = value.trim()),
+            decoration: const InputDecoration(
+              labelText: 'Risiko tinggi: mengapa tetap disetujui?',
+            ),
+          ),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text('Batal')),
+            FilledButton(
+              onPressed:
+                  reason.isEmpty ? null : () => Navigator.pop(ctx, reason),
+              child: const Text('Lanjut'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Future<void> _handleApprove(BuildContext context, WidgetRef ref) async {
+    String? note;
+    // Hanya berlaku bila analisis sudah dibuka di panel ini.
+    final provider = costReviewProvider(item.id);
+    if (ref.exists(provider) &&
+        ref.read(provider).valueOrNull?.riskLevel == RiskLevel.high) {
+      note = await _askApprovalReason(context);
+      if (note == null || !context.mounted) return;
+    }
+
     final confirm = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -104,7 +145,7 @@ class ApprovalDetailSheet extends ConsumerWidget {
     if (confirm == true && context.mounted) {
       final success = await ref
           .read(approvalControllerProvider.notifier)
-          .approveCost(item.id);
+          .approveCost(item.id, note: note);
 
       if (context.mounted) {
         final controller = ref.read(approvalControllerProvider.notifier);
@@ -346,6 +387,10 @@ class ApprovalDetailSheet extends ConsumerWidget {
             const SizedBox(
               height: 24,
             ),
+            if (item.status == ApprovalStatus.pending) ...[
+              CostReviewSection(costId: item.id),
+              const SizedBox(height: 16),
+            ],
             if (item.status == ApprovalStatus.pending)
               Row(
                 children: [
