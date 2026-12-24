@@ -1,4 +1,5 @@
 import 'package:dio/dio.dart';
+import 'package:mis_app/core/utils/form_validation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:iconsax_flutter/iconsax_flutter.dart';
@@ -30,12 +31,19 @@ final costCategoriesProvider =
   }
 });
 
+final costCategorySearchProvider = StateProvider<String>((ref) => '');
+
+/// null = semua status, true = aktif, false = nonaktif.
+final costCategoryStatusFilterProvider = StateProvider<bool?>((ref) => null);
+
 class CategoryCostPage extends ConsumerWidget {
   const CategoryCostPage({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final asyncCategories = ref.watch(costCategoriesProvider);
+    final query = ref.watch(costCategorySearchProvider).trim().toLowerCase();
+    final statusFilter = ref.watch(costCategoryStatusFilterProvider);
     final role = ref.watch(authProvider).user?.role;
     final canWrite = Access.canWriteCategoryCost(role);
     final pad = context.pagePadding;
@@ -47,34 +55,85 @@ class CategoryCostPage extends ConsumerWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(
-                  'Category Cost',
-                  style: Theme.of(context).textTheme.headlineMedium,
-                ),
-                if (canWrite)
-                  FilledButton.icon(
-                    onPressed: () => _showForm(context, ref),
-                    icon: const Icon(Iconsax.add, size: 18),
-                    label: const Text('Tambah Kategori Biaya'),
-                  ),
-              ],
+            LayoutBuilder(builder: (context, c) {
+              final narrow = c.maxWidth < 520;
+              final title = Text(
+                'Kategori Biaya',
+                style: Theme.of(context).textTheme.headlineMedium,
+              );
+              final addBtn = !canWrite
+                  ? null
+                  : FilledButton.icon(
+                      onPressed: () => _showForm(context, ref),
+                      icon: const Icon(Iconsax.add, size: 18),
+                      label: const Text('Tambah Kategori'),
+                    );
+              if (narrow) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    title,
+                    if (addBtn != null) ...[
+                      const SizedBox(height: 12),
+                      SizedBox(width: double.infinity, child: addBtn),
+                    ],
+                  ],
+                );
+              }
+              return Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Expanded(child: title),
+                  if (addBtn != null) ...[const SizedBox(width: 12), addBtn],
+                ],
+              );
+            }),
+            const SizedBox(height: 12),
+            TextField(
+              onChanged: (v) =>
+                  ref.read(costCategorySearchProvider.notifier).state = v,
+              decoration: const InputDecoration(
+                hintText: 'Cari nama kategori...',
+                prefixIcon: Icon(Iconsax.search_normal, size: 18),
+                isDense: true,
+              ),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: <String, bool?>{'Semua': null, 'Aktif': true, 'Nonaktif': false}
+                  .entries
+                  .map((entry) => FilterChip(
+                        label: Text(entry.key),
+                        selected: statusFilter == entry.value,
+                        onSelected: (_) => ref
+                            .read(costCategoryStatusFilterProvider.notifier)
+                            .state = entry.value,
+                      ))
+                  .toList(),
+            ),
+            const SizedBox(height: 12),
             asyncCategories.when(
               loading: () => const Center(child: CircularProgressIndicator()),
               error: (e, _) => Text(
                 e.toString().replaceFirst('Exception: ', ''),
                 style: const TextStyle(color: AppColors.danger),
               ),
-              data: (items) {
+              data: (allItems) {
+                final items = allItems.where((item) {
+                  final matchQuery = query.isEmpty ||
+                      '${item['name'] ?? ''}'.toLowerCase().contains(query);
+                  final isActive = item['isActive'] != false;
+                  final matchStatus =
+                      statusFilter == null || statusFilter == isActive;
+                  return matchQuery && matchStatus;
+                }).toList();
                 if (items.isEmpty) {
                   return const Center(
                     child: Padding(
                       padding: EdgeInsets.all(32),
-                      child: Text('Belum ada data category cost.'),
+                      child: Text('Belum ada kategori biaya.'),
                     ),
                   );
                 }
@@ -194,7 +253,7 @@ class CategoryCostPage extends ConsumerWidget {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text(isEdit ? 'Edit Category Cost' : 'Tambah Category Cost',
+                Text(isEdit ? 'Edit Kategori Biaya' : 'Tambah Kategori Biaya',
                     style: Theme.of(ctx).textTheme.titleLarge),
                 const SizedBox(height: 16),
                 TextFormField(
@@ -220,7 +279,10 @@ class CategoryCostPage extends ConsumerWidget {
                   onPressed: saving
                       ? null
                       : () async {
-                          if (!formKey.currentState!.validate()) return;
+                          if (!formKey.currentState!.validate()) {
+                            showValidationToast(ctx, kValidationToastMessage);
+                            return;
+                          }
                           setModalState(() => saving = true);
                           final dio = ref.read(dioProvider);
                           try {
