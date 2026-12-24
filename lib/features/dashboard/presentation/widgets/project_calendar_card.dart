@@ -55,11 +55,11 @@ class _ProjectCalendarCardState extends ConsumerState<ProjectCalendarCard> {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Text(
-                  'Calendar Project',
+                  'Kalender Proyek',
                   style: Theme.of(context).textTheme.titleMedium,
                 ),
                 IconButton(
-                  tooltip: 'Refresh',
+                  tooltip: 'Muat ulang',
                   onPressed: () => ref.invalidate(calendarEventsProvider),
                   icon: const Icon(Iconsax.refresh, size: 18),
                 ),
@@ -86,8 +86,7 @@ class _ProjectCalendarCardState extends ConsumerState<ProjectCalendarCard> {
                       ),
                       const SizedBox(height: 12),
                       OutlinedButton(
-                        onPressed: () =>
-                            ref.invalidate(calendarEventsProvider),
+                        onPressed: () => ref.invalidate(calendarEventsProvider),
                         child: const Text('Muat ulang'),
                       ),
                     ],
@@ -101,7 +100,8 @@ class _ProjectCalendarCardState extends ConsumerState<ProjectCalendarCard> {
                 return LayoutBuilder(
                   builder: (context, constraints) {
                     final wide = constraints.maxWidth >= 720;
-                    final calendarWidget = TableCalendar<DashboardCalendarEvent>(
+                    final calendarWidget =
+                        TableCalendar<DashboardCalendarEvent>(
                       firstDay: DateTime.utc(2020, 1, 1),
                       lastDay: DateTime.utc(2035, 12, 31),
                       focusedDay: _focusedDay,
@@ -196,7 +196,7 @@ class _SelectedDayEvents extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          'Schedule · ${Formatters.date(selectedDay)}',
+          'Jadwal · ${Formatters.date(selectedDay)}',
           style: Theme.of(context).textTheme.titleSmall,
         ),
         const SizedBox(height: 12),

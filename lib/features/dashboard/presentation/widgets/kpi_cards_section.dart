@@ -27,28 +27,28 @@ class KpiCardsSection extends ConsumerWidget {
         context,
         children: [
           _KpiCard(
-            title: 'Total Contract Value',
+            title: 'Total Nilai Kontrak',
             value: Formatters.rupiah(summary.totalContract),
             icon: Iconsax.document_text,
             accentColor: AppColors.primary,
             bgColor: AppColors.primary50,
           ),
           _KpiCard(
-            title: 'Total Paid',
+            title: 'Total Dibayar',
             value: Formatters.rupiah(summary.totalPaid),
             icon: Iconsax.tick_circle,
             accentColor: AppColors.success,
             bgColor: const Color(0xFFECFDF3),
           ),
           _KpiCard(
-            title: 'Rest of the Bill',
+            title: 'Sisa Tagihan',
             value: Formatters.rupiah(summary.restOfBill),
             icon: Iconsax.wallet_money,
             accentColor: AppColors.orange,
             bgColor: AppColors.orangeBg,
           ),
           _KpiCard(
-            title: 'Total Project Cost',
+            title: 'Total Biaya Proyek',
             value: Formatters.rupiah(summary.totalProjectCost),
             icon: Iconsax.receipt_item,
             accentColor: AppColors.navy,

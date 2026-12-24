@@ -20,7 +20,7 @@ class DashboardPage extends ConsumerWidget {
     return SingleChildScrollView(
       padding: EdgeInsets.all(context.pagePadding),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text('Dashboard', style: Theme.of(context).textTheme.headlineMedium),
           const SizedBox(height: 16),

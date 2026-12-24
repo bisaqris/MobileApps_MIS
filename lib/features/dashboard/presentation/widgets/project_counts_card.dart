@@ -51,7 +51,7 @@ class ProjectCountsCard extends ConsumerWidget {
                   ),
                 ),
                 IconButton(
-                  tooltip: 'Refresh',
+                  tooltip: 'Muat ulang',
                   onPressed: () => ref.invalidate(projectCountsProvider),
                   icon: const Icon(Iconsax.refresh, size: 18),
                 ),
@@ -100,21 +100,92 @@ class _CountsBody extends StatelessWidget {
       if (!statusOrder.contains(entry.key)) entries.add(entry);
     }
 
-    return Wrap(
-      spacing: 12,
-      runSpacing: 12,
-      children: [
-        _CountPill(
-          label: 'Total Proyek',
-          value: counts.total,
-          highlight: true,
-        ),
-        for (final entry in entries)
-          _CountPill(
-            label: labelBuilder(entry.key),
-            value: entry.value,
+    final items = <_CountEntry>[
+      (label: 'Total Proyek', value: counts.total, highlight: true),
+      for (final entry in entries)
+        (label: labelBuilder(entry.key), value: entry.value, highlight: false),
+    ];
+
+    return LayoutBuilder(
+      builder: (context, c) {
+        final cols = c.maxWidth >= 700 ? 4 : (c.maxWidth >= 420 ? 3 : 2);
+        const gap = 12.0;
+        // Lebar satu kolom penuh, memperhitungkan semua gap kolom.
+        final w = (c.maxWidth - gap * (cols - 1)) / cols;
+
+        // Pecah item per baris berdasarkan jumlah kolom (bukan lebar tetap).
+        final rows = <List<_CountEntry>>[];
+        for (var i = 0; i < items.length; i += cols) {
+          rows.add(items.sublist(i, (i + cols < items.length) ? i + cols : items.length));
+        }
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            for (var r = 0; r < rows.length; r++) ...[
+              _CountsRow(
+                items: rows[r],
+                cols: cols,
+                cardWidth: w,
+                gap: gap,
+                firstIndex: r * cols,
+              ),
+              if (r != rows.length - 1) const SizedBox(height: gap),
+            ],
+          ],
+        );
+      },
+    );
+  }
+}
+
+typedef _CountEntry = ({String label, int value, bool highlight});
+
+/// Satu baris kartu. Item penuh memakai lebar kolom; item terakhir pada baris
+/// yang tidak penuh memanjang mengisi sisa slot (termasuk gap) agar tepi kanan
+/// rata dengan baris penuh di atasnya.
+class _CountsRow extends StatelessWidget {
+  const _CountsRow({
+    required this.items,
+    required this.cols,
+    required this.cardWidth,
+    required this.gap,
+    required this.firstIndex,
+  });
+
+  final List<_CountEntry> items;
+  final int cols;
+  final double cardWidth;
+  final double gap;
+  final int firstIndex;
+
+  @override
+  Widget build(BuildContext context) {
+    final n = items.length;
+    // Lebar total baris = cols * cardWidth + (cols - 1) * gap.
+    // Item 1..n-1 memakai cardWidth; item terakhir menyesuaikan sisa.
+    final total = cols * cardWidth + (cols - 1) * gap;
+    final usedFull = (n - 1) * (cardWidth + gap);
+    final lastWidth = total - usedFull;
+
+    final children = <Widget>[
+      for (var i = 0; i < n; i++) ...[
+        if (i > 0) SizedBox(width: gap),
+        SizedBox(
+          key: Key('count-card-${firstIndex + i}'),
+          width: i == n - 1 ? lastWidth : cardWidth,
+          child: _CountPill(
+            label: items[i].label,
+            value: items[i].value,
+            highlight: items[i].highlight,
           ),
+        ),
       ],
+    ];
+
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: children,
     );
   }
 }
@@ -133,7 +204,7 @@ class _CountPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      constraints: const BoxConstraints(minWidth: 120),
+      width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       decoration: BoxDecoration(
         color: highlight ? AppColors.primary50 : AppColors.gray50,
