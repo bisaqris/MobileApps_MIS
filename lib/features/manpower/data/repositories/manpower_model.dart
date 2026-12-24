@@ -66,8 +66,8 @@ class ManpowerModel extends Manpower {
       }
     }
 
-    if (parsedSkills.isEmpty && json['skill'] is String) {
-      final rawSkill = (json['skill'] as String).trim();
+    if (parsedSkills.isEmpty && json['skill'] != null) {
+      final rawSkill = json['skill'].toString().trim();
       if (rawSkill.isNotEmpty) {
         parsedSkills.addAll(
           rawSkill

@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
+import 'package:mis_app/core/utils/form_validation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:iconsax_flutter/iconsax_flutter.dart';
 
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/utils/format_input.dart';
 import '../../../skills/domain/entities/skill.dart';
 import '../../../skills/presentation/providers/skill_providers.dart';
 import '../../domain/entities/manpower.dart';
@@ -52,7 +53,9 @@ class _ManpowerFormSheetState extends ConsumerState<ManpowerFormSheet> {
     _emailCtrl = TextEditingController(text: m?.email ?? '');
     _customSkillCtrl = TextEditingController();
     _rateCtrl = TextEditingController(
-      text: m?.standardRate != null ? m!.standardRate.toString() : '',
+      text: m?.standardRate != null
+          ? formatInputNumber(m!.standardRate ?? 0)
+          : '',
     );
     _employmentStatus = m?.employmentStatus ?? EmploymentStatus.freelance;
     _selectedSkillNames = List<String>.from(m?.skills ?? const []);
@@ -131,7 +134,10 @@ class _ManpowerFormSheetState extends ConsumerState<ManpowerFormSheet> {
   }
 
   Future<void> _submit() async {
-    if (!_formKey.currentState!.validate()) return;
+    if (!_formKey.currentState!.validate()) {
+      showValidationToast(context, kValidationToastMessage);
+      return;
+    }
 
     final customText = _customSkillCtrl.text.trim();
     if (customText.isNotEmpty &&
@@ -142,7 +148,7 @@ class _ManpowerFormSheetState extends ConsumerState<ManpowerFormSheet> {
 
     final parsedRate = _rateCtrl.text.trim().isEmpty
         ? null
-        : int.tryParse(_rateCtrl.text.replaceAll(RegExp(r'[^0-9]'), ''));
+        : parseFormattedNumber(_rateCtrl.text)?.toInt();
 
     final manpower = Manpower(
       id: widget.manpower?.id ?? '',
@@ -172,7 +178,7 @@ class _ManpowerFormSheetState extends ConsumerState<ManpowerFormSheet> {
             content: Text(
               isEdit
                   ? 'Data manpower berhasil diperbarui!'
-                  : 'Data manpower berhasil ditambahkan!',
+                  : 'Data SDM berhasil ditambahkan!',
             ),
           ),
         );
@@ -180,7 +186,7 @@ class _ManpowerFormSheetState extends ConsumerState<ManpowerFormSheet> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              'Gagal menyimpan data manpower: ${controller.errorMessage}',
+              'Gagal menyimpan data SDM: ${controller.errorMessage}',
             ),
             backgroundColor: AppColors.danger,
           ),
@@ -229,7 +235,7 @@ class _ManpowerFormSheetState extends ConsumerState<ManpowerFormSheet> {
               ),
               const SizedBox(height: 16),
               Text(
-                isEdit ? 'Edit Manpower' : 'Tambah Manpower Baru',
+                isEdit ? 'Edit Manpower' : 'Tambah SDM Baru',
                 style: const TextStyle(
                   fontSize: 20,
                   fontWeight: FontWeight.bold,
@@ -291,6 +297,7 @@ class _ManpowerFormSheetState extends ConsumerState<ManpowerFormSheet> {
               ),
               const SizedBox(height: 16),
               DropdownButtonFormField<EmploymentStatus>(
+                isExpanded: true,
                 initialValue: _employmentStatus,
                 decoration: const InputDecoration(
                   labelText: 'Status Pekerjaan',
@@ -312,11 +319,11 @@ class _ManpowerFormSheetState extends ConsumerState<ManpowerFormSheet> {
               TextFormField(
                 controller: _rateCtrl,
                 keyboardType: TextInputType.number,
-                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                inputFormatters: const [ThousandsNumberFormatter()],
                 decoration: const InputDecoration(
                   labelText: 'Standard Rate / Day (Rp - Opsional)',
                   prefixIcon: Icon(Iconsax.money),
-                  hintText: 'Contoh: 1500000',
+                  hintText: 'Contoh: 1.500.000',
                 ),
               ),
               const SizedBox(height: 16),

@@ -33,7 +33,7 @@ class ManpowerListPage extends ConsumerWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'Data Manpower',
+              'Data SDM',
               style: Theme.of(context).textTheme.headlineMedium,
             ),
             const SizedBox(height: 4),
@@ -213,8 +213,8 @@ class ManpowerListPage extends ConsumerWidget {
           SnackBar(
             content: Text(
               success
-                  ? 'Manpower "${manpower.name}" berhasil dihapus.'
-                  : 'Gagal menghapus data manpower: ${controller.errorMessage}',
+                  ? 'SDM "${manpower.name}" berhasil dihapus.'
+                  : 'Gagal menghapus data SDM: ${controller.errorMessage}',
             ),
             backgroundColor: success ? null : AppColors.danger,
           ),
