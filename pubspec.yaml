@@ -1,7 +1,7 @@
 name: mis_app
 description: Makromedia Integrated System (MIS) - responsive Flutter app.
 publish_to: "none"
-version: 0.1.0+3
+version: 0.1.0+4
 
 environment:
   sdk: ^3.6.0
