@@ -12,10 +12,20 @@ class Position extends Equatable {
   final bool isActive;
 
   factory Position.fromJson(Map<String, dynamic> json) {
+    final rawActive = json['isActive'];
+    final bool isActive;
+    if (rawActive is bool) {
+      isActive = rawActive;
+    } else if (rawActive == null) {
+      isActive = true;
+    } else {
+      final v = rawActive.toString().trim().toLowerCase();
+      isActive = !(v == 'false' || v == '0');
+    }
     return Position(
       id: (json['id'] ?? '').toString(),
-      name: (json['name'] as String?) ?? '',
-      isActive: json['isActive'] is bool ? json['isActive'] as bool : true,
+      name: (json['name'] ?? '').toString(),
+      isActive: isActive,
     );
   }
 

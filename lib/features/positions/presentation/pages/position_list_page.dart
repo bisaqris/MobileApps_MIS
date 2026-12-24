@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:mis_app/core/utils/form_validation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:iconsax_flutter/iconsax_flutter.dart';
 
@@ -28,7 +29,7 @@ class PositionListPage extends ConsumerWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Data Position / Jabatan',
+            Text('Data Jabatan',
                 style: Theme.of(context).textTheme.headlineMedium),
             const SizedBox(height: 16),
             _Toolbar(
@@ -49,9 +50,9 @@ class PositionListPage extends ConsumerWidget {
               data: (items) => ResponsiveDataView<Position>(
                 items: items,
                 columns: _buildColumns(context, ref, canWrite: canWrite),
-                emptyMessage: 'Belum ada data position.',
+                emptyMessage: 'Belum ada data jabatan.',
                 footer: Text(
-                  'Menampilkan ${items.length} position',
+                  'Menampilkan ${items.length} jabatan',
                   style: Theme.of(context).textTheme.bodySmall,
                 ),
               ),
@@ -110,8 +111,8 @@ class PositionListPage extends ConsumerWidget {
     final confirm = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Hapus Position'),
-        content: Text('Yakin ingin menghapus position "${position.name}"?'),
+        title: const Text('Hapus Jabatan'),
+        content: Text('Yakin ingin menghapus jabatan "${position.name}"?'),
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(ctx, false),
@@ -128,8 +129,8 @@ class PositionListPage extends ConsumerWidget {
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
         content: Text(ok
-            ? 'Position "${position.name}" berhasil dihapus.'
-            : 'Gagal menghapus position: ${ctrl.errorMessage}'),
+            ? 'Jabatan "${position.name}" berhasil dihapus.'
+            : 'Gagal menghapus jabatan: ${ctrl.errorMessage}'),
         backgroundColor: ok ? null : AppColors.danger,
       ));
     }
@@ -160,14 +161,14 @@ class PositionListPage extends ConsumerWidget {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Text(
-                    position == null ? 'Tambah Position' : 'Edit Position',
+                    position == null ? 'Tambah Jabatan' : 'Edit Jabatan',
                     style: Theme.of(ctx).textTheme.titleLarge,
                   ),
                   const SizedBox(height: 16),
                   TextFormField(
                     controller: nameCtrl,
                     decoration:
-                        const InputDecoration(labelText: 'Nama Position'),
+                        const InputDecoration(labelText: 'Nama Jabatan'),
                     validator: (v) =>
                         v == null || v.trim().isEmpty ? 'Wajib diisi' : null,
                   ),
@@ -185,7 +186,10 @@ class PositionListPage extends ConsumerWidget {
                   const SizedBox(height: 12),
                   FilledButton(
                     onPressed: () async {
-                      if (!formKey.currentState!.validate()) return;
+                      if (!formKey.currentState!.validate()) {
+                        showValidationToast(ctx, kValidationToastMessage);
+                        return;
+                      }
                       final payload = Position(
                         id: position?.id ?? '',
                         name: nameCtrl.text.trim(),
@@ -200,13 +204,13 @@ class PositionListPage extends ConsumerWidget {
                         Navigator.pop(ctx);
                         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
                           content: Text(position == null
-                              ? 'Position berhasil ditambahkan.'
-                              : 'Position berhasil diperbarui.'),
+                              ? 'Jabatan berhasil ditambahkan.'
+                              : 'Jabatan diperbarui.'),
                         ));
                       } else {
                         ScaffoldMessenger.of(ctx).showSnackBar(SnackBar(
                           content: Text(
-                              'Gagal menyimpan position: ${ctrl.errorMessage}'),
+                              'Gagal menyimpan jabatan: ${ctrl.errorMessage}'),
                           backgroundColor: AppColors.danger,
                         ));
                       }
@@ -234,7 +238,7 @@ class _Toolbar extends StatelessWidget {
     final search = TextField(
       onChanged: onSearch,
       decoration: const InputDecoration(
-        hintText: 'Cari position...',
+        hintText: 'Cari jabatan...',
         prefixIcon: Icon(Iconsax.search_normal, size: 18),
       ),
     );
