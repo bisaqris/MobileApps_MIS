@@ -7,6 +7,7 @@ macos/Pods/
 *.fig
 *.zip
 .env
+.env.*
 .flutter-plugins-dependencies
 android/local.properties
 android/app/src/main/java/io/flutter/plugins/GeneratedPluginRegistrant.java
@@ -14,6 +15,11 @@ android/.gradle/
 **/android/key.properties
 **/*.jks
 **/*.keystore
+**/*.p12
+**/hs_err_pid*.log
+**/*.hprof
+**/*.apk
+**/*.aab
 
 # Flutter Android build artifacts (generate ulang tiap build, tidak ikut commit)
 android/app/src/main/res/drawable-*/
