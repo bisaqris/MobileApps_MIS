@@ -13,10 +13,15 @@ class ProfileData extends Equatable {
     this.subdistrict,
     this.village,
     this.detailAddress = '',
+    this.country,
+    this.postalCode = '',
     this.skills = const <String>[],
+    this.skillIds = const <String>[],
     this.position,
+    this.positionId,
     this.bankName,
     this.accountNumber = '',
+    this.accountHolder = '',
     this.photo,
   });
 
@@ -29,10 +34,15 @@ class ProfileData extends Equatable {
   final String? subdistrict;
   final String? village;
   final String detailAddress;
+  final String? country;
+  final String postalCode;
   final List<String> skills;
+  final List<String> skillIds;
   final String? position;
+  final String? positionId;
   final String? bankName;
   final String accountNumber;
+  final String accountHolder;
 
   final Uint8List? photo;
 
@@ -47,10 +57,15 @@ class ProfileData extends Equatable {
         subdistrict,
         village,
         detailAddress,
+        country,
+        postalCode,
         skills,
+        skillIds,
         position,
+        positionId,
         bankName,
         accountNumber,
+        accountHolder,
         photo,
       ];
 }

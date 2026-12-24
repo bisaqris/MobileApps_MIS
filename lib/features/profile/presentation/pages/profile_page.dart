@@ -7,6 +7,7 @@ import '../../../../core/media/photo_picker.dart';
 import '../../../../core/responsive/breakpoints.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/utils/formatters.dart';
+import '../../../../core/utils/form_validation.dart';
 import '../../../auth/presentation/providers/auth_notifier.dart';
 import '../../domain/entities/profile_data.dart';
 import '../../domain/entities/profile_options.dart';
@@ -39,10 +40,10 @@ class ProfilePage extends ConsumerWidget {
               Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Profile', style: Theme.of(context).textTheme.headlineMedium),
+                  Text('Profil', style: Theme.of(context).textTheme.headlineMedium),
                   if (roleLabel != null) ...[
                     const SizedBox(height: 4),
-                    Text('$roleLabel Profile', style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: AppColors.textSecondary)),
+                    Text('Profil $roleLabel', style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: AppColors.textSecondary)),
                   ],
                 ],
               ),
@@ -131,9 +132,11 @@ class _ProfileFormState extends ConsumerState<_ProfileForm> {
   final _dobText = TextEditingController();
   final _phone = TextEditingController();
   final _email = TextEditingController();
-  final _password = TextEditingController();
   final _address = TextEditingController();
+  final _country = TextEditingController();
+  final _postalCode = TextEditingController();
   final _account = TextEditingController();
+  final _accountHolder = TextEditingController();
 
   late ProfileData _initial;
   DateTime? _dob;
@@ -142,16 +145,17 @@ class _ProfileFormState extends ConsumerState<_ProfileForm> {
   String? _subdistrict;
   String? _village;
   List<String> _skills = const [];
+  List<String> _skillIds = const [];
   String? _position;
+  String? _positionId;
   String? _bank;
   Uint8List? _photo;
 
-  bool _obscurePassword = true;
   bool _saving = false;
   bool _pickingPhoto = false;
 
   List<TextEditingController> get _controllers =>
-      [_name, _phone, _email, _password, _address, _account];
+      [_name, _phone, _email, _address, _country, _postalCode, _account, _accountHolder];
 
   @override
   void initState() {
@@ -178,8 +182,10 @@ class _ProfileFormState extends ConsumerState<_ProfileForm> {
     _email.text = d.email;
     _phone.text = d.phone;
     _address.text = d.detailAddress;
+    _country.text = d.country ?? '';
+    _postalCode.text = d.postalCode;
     _account.text = d.accountNumber;
-    _password.clear();
+    _accountHolder.text = d.accountHolder;
     _dob = d.dateOfBirth;
     _dobText.text = d.dateOfBirth == null ? '' : Formatters.date(d.dateOfBirth!);
     _province = d.province;
@@ -187,7 +193,9 @@ class _ProfileFormState extends ConsumerState<_ProfileForm> {
     _subdistrict = d.subdistrict;
     _village = d.village;
     _skills = d.skills;
+    _skillIds = d.skillIds;
     _position = d.position;
+    _positionId = d.positionId;
     _bank = d.bankName;
     _photo = d.photo;
   }
@@ -202,14 +210,19 @@ class _ProfileFormState extends ConsumerState<_ProfileForm> {
         subdistrict: _subdistrict,
         village: _village,
         detailAddress: _address.text.trim(),
+        country: _country.text.trim().isEmpty ? null : _country.text.trim(),
+        postalCode: _postalCode.text.trim(),
         skills: _skills,
+        skillIds: _skillIds,
         position: _position,
+        positionId: _positionId,
         bankName: _bank,
         accountNumber: _account.text.trim(),
+        accountHolder: _accountHolder.text.trim(),
         photo: _photo,
       );
 
-  bool get _dirty => _password.text.isNotEmpty || _current() != _initial;
+  bool get _dirty => _current() != _initial;
 
   void _toast(String message, {bool error = false}) {
     ScaffoldMessenger.of(context)
@@ -225,13 +238,92 @@ class _ProfileFormState extends ConsumerState<_ProfileForm> {
     setState(() => _pickingPhoto = true);
     try {
       final picked = await ref.read(photoPickerProvider).pickFromGallery();
-      if (picked != null && mounted) setState(() => _photo = picked.bytes);
+      if (picked != null && mounted) {
+        final saved = await ref.read(profileControllerProvider.notifier).uploadAvatar(picked.bytes, filename: picked.name);
+        if (!mounted) return;
+        setState(() {
+          _photo = saved.photo;
+          _initial = saved;
+        });
+        _toast('Foto profil berhasil diperbarui.');
+      }
     } on PhotoPickException catch (e) {
       if (mounted) _toast(e.message, error: true);
-    } catch (_) {
-      if (mounted) _toast('Tidak dapat membuka galeri. Periksa izin aplikasi.', error: true);
+    } catch (e) {
+      if (mounted) _toast(e.toString().replaceFirst('Exception: ', ''), error: true);
     } finally {
       if (mounted) setState(() => _pickingPhoto = false);
+    }
+  }
+
+  Future<void> _changePasswordDialog() async {
+    final oldCtrl = TextEditingController();
+    final newCtrl = TextEditingController();
+    final confirmCtrl = TextEditingController();
+    final formKey = GlobalKey<FormState>();
+    bool obscureOld = true;
+    bool obscureNew = true;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(builder: (ctx, setS) {
+        return AlertDialog(
+          title: const Text('Ganti Kata Sandi'),
+          content: Form(
+            key: formKey,
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              TextFormField(
+                controller: oldCtrl,
+                obscureText: obscureOld,
+                decoration: InputDecoration(
+                  labelText: 'Kata sandi lama',
+                  suffixIcon: IconButton(icon: Icon(obscureOld ? Icons.visibility_outlined : Icons.visibility_off_outlined), onPressed: () => setS(() => obscureOld = !obscureOld)),
+                ),
+                validator: (v) => (v == null || v.isEmpty) ? 'Wajib diisi' : null,
+              ),
+              const SizedBox(height: 8),
+              TextFormField(
+                controller: newCtrl,
+                obscureText: obscureNew,
+                decoration: InputDecoration(
+                  labelText: 'Kata sandi baru',
+                  suffixIcon: IconButton(icon: Icon(obscureNew ? Icons.visibility_outlined : Icons.visibility_off_outlined), onPressed: () => setS(() => obscureNew = !obscureNew)),
+                ),
+                validator: (v) {
+                  if (v == null || v.isEmpty) return 'Wajib diisi';
+                  if (v.length < 8) return 'Minimal 8 karakter';
+                  return null;
+                },
+              ),
+              const SizedBox(height: 8),
+              TextFormField(
+                controller: confirmCtrl,
+                obscureText: obscureNew,
+                decoration: const InputDecoration(labelText: 'Konfirmasi kata sandi baru'),
+                validator: (v) => v != newCtrl.text ? 'Password tidak sama' : null,
+              ),
+            ]),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Batal')),
+            FilledButton(
+              onPressed: () {
+                if (formKey.currentState!.validate()) {
+                  Navigator.pop(ctx, true);
+                } else {
+                  showValidationToast(ctx, kValidationToastMessage);
+                }
+              },
+              child: const Text('Simpan')),
+          ],
+        );
+      }),
+    );
+    if (ok != true || !mounted) return;
+    try {
+      await ref.read(profileControllerProvider.notifier).changePassword(oldPassword: oldCtrl.text, newPassword: newCtrl.text);
+      if (mounted) _toast('Kata sandi berhasil diubah.');
+    } catch (e) {
+      if (mounted) _toast(e.toString().replaceFirst('Exception: ', ''), error: true);
     }
   }
 
@@ -255,16 +347,13 @@ class _ProfileFormState extends ConsumerState<_ProfileForm> {
 
   Future<void> _save() async {
     if (!(_formKey.currentState?.validate() ?? false)) {
-      _toast('Periksa kembali isian yang belum valid.', error: true);
+      showValidationToast(context, kValidationToastMessage);
       return;
     }
     FocusScope.of(context).unfocus();
     setState(() => _saving = true);
     try {
-      final saved = await ref.read(profileControllerProvider.notifier).save(
-            _current(),
-            newPassword: _password.text.isEmpty ? null : _password.text,
-          );
+      final saved = await ref.read(profileControllerProvider.notifier).save(_current());
       if (!mounted) return;
       _assign(saved);
       setState(() {});
@@ -378,27 +467,6 @@ class _ProfileFormState extends ConsumerState<_ProfileForm> {
             decoration: const InputDecoration(hintText: 'nama@makromedia.com'),
           ),
         );
-        final passwordField = LabeledField(
-          label: 'Password',
-          child: TextFormField(
-            controller: _password,
-            validator: ProfileValidators.newPassword,
-            obscureText: _obscurePassword,
-            textInputAction: TextInputAction.next,
-            decoration: InputDecoration(
-              hintText: '**********',
-              helperText: 'Kosongkan jika tidak diganti',
-              suffixIcon: IconButton(
-                tooltip: _obscurePassword ? 'Tampilkan password' : 'Sembunyikan password',
-                onPressed: () => setState(() => _obscurePassword = !_obscurePassword),
-                icon: Icon(
-                  _obscurePassword ? Icons.visibility_outlined : Icons.visibility_off_outlined,
-                  size: 20,
-                ),
-              ),
-            ),
-          ),
-        );
 
         final provinceField = RegionDropdown(
           label: 'Province',
@@ -462,6 +530,23 @@ class _ProfileFormState extends ConsumerState<_ProfileForm> {
             decoration: const InputDecoration(hintText: 'Nama jalan, nomor, RT/RW'),
           ),
         );
+        final countryField = LabeledField(
+          label: 'Country',
+          child: TextFormField(
+            controller: _country,
+            textInputAction: TextInputAction.next,
+            decoration: const InputDecoration(hintText: 'Indonesia'),
+          ),
+        );
+        final postalCodeField = LabeledField(
+          label: 'Postal Code',
+          child: TextFormField(
+            controller: _postalCode,
+            keyboardType: TextInputType.number,
+            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+            decoration: const InputDecoration(hintText: 'Kode pos'),
+          ),
+        );
 
         final topSection = wide
             ? Row(
@@ -481,14 +566,7 @@ class _ProfileFormState extends ConsumerState<_ProfileForm> {
                     child: Column(children: [
                       SizedBox(height: 176, child: photoBlock),
                       SizedBox(height: gap),
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Expanded(child: emailField),
-                          SizedBox(width: gap),
-                          Expanded(child: passwordField),
-                        ],
-                      ),
+                      emailField,
                     ]),
                   ),
                 ],
@@ -503,8 +581,6 @@ class _ProfileFormState extends ConsumerState<_ProfileForm> {
                 phoneField,
                 SizedBox(height: gap),
                 emailField,
-                SizedBox(height: gap),
-                passwordField,
               ]);
 
         List<String> withSelected(List<String> list, String? selected) =>
@@ -515,7 +591,7 @@ class _ProfileFormState extends ConsumerState<_ProfileForm> {
           child: MultiSelectField(
             values: _skills,
             options: options.skills,
-            onChanged: (v) => setState(() => _skills = v),
+            onChanged: (v) => setState(() { _skills = v; _skillIds = const []; }),
           ),
         );
         final positionField = LabeledField(
@@ -548,6 +624,14 @@ class _ProfileFormState extends ConsumerState<_ProfileForm> {
             decoration: const InputDecoration(hintText: 'Nomor rekening'),
           ),
         );
+        final accountHolderField = LabeledField(
+          label: 'Account Holder',
+          child: TextFormField(
+            controller: _accountHolder,
+            textInputAction: TextInputAction.next,
+            decoration: const InputDecoration(hintText: 'Nama pemilik rekening'),
+          ),
+        );
 
         final saveButton = FilledButton(
           onPressed: (_dirty && !_saving) ? _save : null,
@@ -573,6 +657,8 @@ class _ProfileFormState extends ConsumerState<_ProfileForm> {
                 SizedBox(height: gap),
                 pair(subField, villageField),
                 SizedBox(height: gap),
+                pair(countryField, postalCodeField),
+                SizedBox(height: gap),
                 addressField,
               ]),
             ),
@@ -592,11 +678,28 @@ class _ProfileFormState extends ConsumerState<_ProfileForm> {
                   pair(skillField, positionField),
                   SizedBox(height: gap),
                   pair(bankField, accountField),
+                  SizedBox(height: gap),
+                  accountHolderField,
                 ],
               ),
             ),
             const SizedBox(height: 24),
-            Align(alignment: wide ? Alignment.centerRight : Alignment.center, child: saveButton),
+            Align(
+              alignment: wide ? Alignment.centerRight : Alignment.center,
+              child: Wrap(
+                spacing: 12,
+                runSpacing: 12,
+                alignment: wide ? WrapAlignment.end : WrapAlignment.center,
+                children: [
+                  OutlinedButton.icon(
+                    onPressed: _changePasswordDialog,
+                    icon: const Icon(Iconsax.lock, size: 18),
+                    label: const Text('Ganti Kata Sandi'),
+                  ),
+                  saveButton,
+                ],
+              ),
+            ),
           ],
         );
       }),
