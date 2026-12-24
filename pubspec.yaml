@@ -1,5 +1,5 @@
 name: mis_app
-description: Makromedia Integrated System (MIS) - responsive Flutter app (mobile, tablet, web).
+description: Makromedia Integrated System (MIS) - responsive Flutter app.
 publish_to: "none"
 version: 0.1.0+3
 
@@ -20,7 +20,7 @@ dependencies:
   flutter_secure_storage: ^9.2.2   # simpan token login (mobile/desktop)
 
   # UI
-  google_fonts: ^6.2.1             # fallback font (Inter) selama font asli belum di-bundle
+  google_fonts: ^6.2.1          # fallback font (Inter)
   iconsax_flutter: ^1.0.0          # set ikon "vuesax" yang dipakai di Figma
   flutter_svg: ^2.0.10
   fl_chart: ^0.69.0                # grafik di Dashboard
@@ -30,6 +30,14 @@ dependencies:
   intl: ">=0.19.0 <1.0.0"          # format Rupiah & tanggal
   equatable: ^2.0.5
   image_picker: ^1.2.4
+  file_picker: ^8.1.3           # pilih dokumen lampiran proyek
+  path_provider: ^2.1.5            # direktori penyimpanan berkas hasil unduhan
+  open_filex: ^4.6.0               # buka berkas hasil unduhan
+  share_plus: ^10.0.2              # bagikan / simpan berkas hasil unduhan
+  file_saver: ^0.3.1            # simpan berkas lintas platform
+  url_launcher: ^6.3.1         # buka Link Proyek di browser eksternal
+  pdf: ^3.11.1                 # generate dokumen PDF (preview/unduh)
+  printing: ^5.13.4            # preview/cetak/bagikan PDF
 
 dev_dependencies:
   flutter_test:
