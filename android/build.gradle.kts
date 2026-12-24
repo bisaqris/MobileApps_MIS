@@ -16,6 +16,19 @@ subprojects {
     project.layout.buildDirectory.value(newSubprojectBuildDir)
 }
 subprojects {
+    afterEvaluate {
+        if (plugins.hasPlugin("com.android.library")) {
+            val android = extensions.findByName("android")
+            if (android is com.android.build.gradle.LibraryExtension) {
+                val current = android.compileSdk ?: 0
+                if (current < 36) {
+                    android.compileSdk = 36
+                }
+            }
+        }
+    }
+}
+subprojects {
     project.evaluationDependsOn(":app")
 }
 
