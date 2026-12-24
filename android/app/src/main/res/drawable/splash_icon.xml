@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Ikon splash Android 12+ dengan padding agar tidak terpotong crop lingkaran -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="oval">
+            <solid android:color="#FFFFFF" />
+        </shape>
+    </item>
+    <item android:gravity="center" android:width="108dp" android:height="108dp">
+        <bitmap android:src="@mipmap/launcher_icon" android:gravity="center" />
+    </item>
+</layer-list>
