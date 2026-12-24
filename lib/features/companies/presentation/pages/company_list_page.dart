@@ -40,7 +40,7 @@ class CompanyListPage extends ConsumerWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'Data Perusahaan (Company)',
+              'Data Perusahaan',
               style: Theme.of(context).textTheme.headlineMedium,
             ),
             const SizedBox(height: 4),
@@ -60,9 +60,9 @@ class CompanyListPage extends ConsumerWidget {
                 padding: EdgeInsets.all(48),
                 child: Center(child: CircularProgressIndicator()),
               ),
-              error: (e, _) => Padding(
-                padding: const EdgeInsets.all(24),
-                child: Text('Gagal memuat data perusahaan: $e'),
+              error: (e, _) => const Padding(
+                padding: EdgeInsets.all(24),
+                child: Text('Gagal memuat data perusahaan. Coba lagi.'),
               ),
               data: (items) => ResponsiveDataView<Company>(
                 items: items,

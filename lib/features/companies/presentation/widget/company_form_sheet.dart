@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:mis_app/core/utils/form_validation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:iconsax_flutter/iconsax_flutter.dart';
 
@@ -59,7 +60,10 @@ class _CompanyFormSheetState extends ConsumerState<CompanyFormSheet> {
   }
 
   Future<void> _submit() async {
-    if (!_formKey.currentState!.validate()) return;
+    if (!_formKey.currentState!.validate()) {
+      showValidationToast(context, kValidationToastMessage);
+      return;
+    }
 
     final company = Company(
       id: widget.company?.id ?? '',
@@ -172,9 +176,14 @@ class _CompanyFormSheetState extends ConsumerState<CompanyFormSheet> {
                   prefixIcon: Icon(Iconsax.call),
                   hintText: 'Contoh: (021) 5215-100',
                 ),
-                validator: (v) => v == null || v.trim().isEmpty
-                    ? 'Nomor kontak wajib diisi'
-                    : null,
+                validator: (v) {
+                  final digits = (v ?? '').replaceAll(RegExp(r'\D'), '');
+                  if (digits.isEmpty) return 'Nomor kontak wajib diisi';
+                  if (digits.length < 8 || digits.length > 15) {
+                    return 'Nomor telepon harus 8-15 digit';
+                  }
+                  return null;
+                },
               ),
               const SizedBox(height: 16),
               TextFormField(
@@ -202,6 +211,17 @@ class _CompanyFormSheetState extends ConsumerState<CompanyFormSheet> {
                   prefixIcon: Icon(Iconsax.global),
                   hintText: 'Contoh: https://www.telkom.co.id',
                 ),
+                validator: (v) {
+                  final value = (v ?? '').trim();
+                  if (value.isEmpty) return null;
+                  final uri = Uri.tryParse(value);
+                  if (uri == null ||
+                      (uri.scheme != 'http' && uri.scheme != 'https') ||
+                      uri.host.isEmpty) {
+                    return 'Website harus URL http/https valid (misal https://contoh.com)';
+                  }
+                  return null;
+                },
               ),
               const SizedBox(height: 16),
               TextFormField(

@@ -146,7 +146,7 @@ class CompanyDetailSheet extends ConsumerWidget {
             const Divider(height: 1),
             const SizedBox(height: 14),
             const Text(
-              'Daftar Project Terhubung',
+              'Daftar Proyek Terhubung',
               style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 10),
@@ -155,9 +155,9 @@ class CompanyDetailSheet extends ConsumerWidget {
                 padding: EdgeInsets.all(16),
                 child: Center(child: CircularProgressIndicator()),
               ),
-              error: (e, _) => Text(
-                'Gagal memuat project terhubung: $e',
-                style: const TextStyle(color: AppColors.danger, fontSize: 13),
+              error: (e, _) => const Text(
+                'Gagal memuat proyek terhubung. Coba lagi.',
+                style: TextStyle(color: AppColors.danger, fontSize: 13),
               ),
               data: (allProjects) {
                 final connected = matchProjectsForCompany(company, allProjects);
@@ -287,7 +287,7 @@ class _ProjectCardTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final (label, tone) = switch (project.status) {
       ProjectStatus.draft => ('New', BadgeTone.info),
-      ProjectStatus.active => ('On progress', BadgeTone.progress),
+      ProjectStatus.active => ('Sedang Berjalan', BadgeTone.progress),
       ProjectStatus.onHold => ('On hold', BadgeTone.neutral),
       ProjectStatus.completed => ('Done', BadgeTone.success),
       ProjectStatus.cancelled => ('Cancelled', BadgeTone.danger),
