@@ -32,14 +32,14 @@ class ProjectHistoryPage extends ConsumerWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'Project History',
+                'Riwayat Proyek',
                 style: Theme.of(context).textTheme.headlineMedium,
               ),
               const SizedBox(
                 height: 4,
               ),
               const Text(
-                'Arip proyek yang telah selesai dikerjakan beserta ringkasan pencapaian',
+                'Arsip proyek yang telah selesai dikerjakan beserta ringkasan pencapaian.',
                 style: TextStyle(color: AppColors.gray500, fontSize: 13),
               ),
               const SizedBox(height: 16),
@@ -54,10 +54,11 @@ class ProjectHistoryPage extends ConsumerWidget {
                   loading: () => const Padding(
                       padding: EdgeInsets.all(48),
                       child: Center(child: CircularProgressIndicator())),
-                  error: (e, _) => Center(
+                  error: (e, _) => const Center(
                       child: Padding(
-                          padding: const EdgeInsets.all(24),
-                          child: Text('Gagal memuat histori proyek: $e'))),
+                          padding: EdgeInsets.all(24),
+                          child:
+                              Text('Gagal memuat riwayat proyek. Coba lagi.'))),
                   data: (items) => ResponsiveDataView<Project>(
                       items: items,
                       columns: _buildColumns(context, isFinancialRole),
@@ -65,7 +66,7 @@ class ProjectHistoryPage extends ConsumerWidget {
                       emptyMessage:
                           'Tidak ada riwayat proyek yang sesuai dengan filter.',
                       footer: Text(
-                        'Showing ${items.length} completed projects',
+                        'Menampilkan ${items.length} proyek selesai',
                         style: Theme.of(context).textTheme.bodySmall,
                       )))
             ],
@@ -84,8 +85,8 @@ class ProjectHistoryPage extends ConsumerWidget {
           icon: Iconsax.tick_circle,
           iconColor: AppColors.success,
           iconBgColor: AppColors.success.withValues(alpha: .1),
-          title: 'Completed Projects',
-          value: '${items.length} Projects',
+          title: 'Proyek Selesai',
+          value: '${items.length} Proyek',
           valueColor: AppColors.heading);
 
       if (!isFinancialRole) {
@@ -186,7 +187,7 @@ class ProjectHistoryPage extends ConsumerWidget {
           BuildContext context, bool isFinancialRole) =>
       [
         DataColumnDef(
-            label: 'Project Name',
+            label: 'Nama Proyek',
             flex: 3,
             isTitle: true,
             cell: (_, p) => Text(
@@ -194,16 +195,16 @@ class ProjectHistoryPage extends ConsumerWidget {
                   style: const TextStyle(fontWeight: FontWeight.bold),
                 )),
         DataColumnDef(
-            label: 'Category', flex: 2, cell: (_, p) => Text(p.category.label)),
+            label: 'Kategori', flex: 2, cell: (_, p) => Text(p.category.label)),
         DataColumnDef(
-            label: 'Client / Company',
+            label: 'Klien / Perusahaan',
             flex: 2,
             cell: (_, p) => Text(p.clientName)),
         DataColumnDef(
-            label: 'Project Manager', flex: 2, cell: (_, p) => Text(p.manager)),
+            label: 'Manajer Proyek', flex: 2, cell: (_, p) => Text(p.manager)),
         if (isFinancialRole)
           DataColumnDef(
-              label: 'Contract Value',
+              label: 'Nilai Kontrak',
               flex: 2,
               cell: (_, p) => Text(
                     Formatters.rupiah(p.contractValue),
@@ -211,7 +212,7 @@ class ProjectHistoryPage extends ConsumerWidget {
                         fontWeight: FontWeight.bold, color: AppColors.primary),
                   )),
         DataColumnDef(
-            label: 'Event Date',
+            label: 'Tanggal Event',
             flex: 2,
             cell: (_, p) => Text(p.eventDate != null
                 ? DateFormat('dd MMM yyyy').format(p.eventDate!)
@@ -220,7 +221,7 @@ class ProjectHistoryPage extends ConsumerWidget {
             label: 'Status',
             flex: 2,
             cell: (_, p) => const StatusBadge(
-                  label: 'Done',
+                  label: 'Selesai',
                   tone: BadgeTone.success,
                 )),
       ];

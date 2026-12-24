@@ -1,12 +1,14 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:iconsax_flutter/iconsax_flutter.dart';
 import 'package:intl/intl.dart';
 import 'package:mis_app/core/theme/app_colors.dart';
+import 'package:mis_app/core/utils/format_input.dart';
 import 'package:mis_app/features/clients/presentation/providers/client_providers.dart';
 import 'package:mis_app/features/projects/domain/entities/project.dart';
 import 'package:mis_app/features/projects/presentation/providers/project_providers.dart';
+import 'package:mis_app/features/projects/presentation/utils/project_date_rules.dart';
+import 'package:mis_app/core/utils/form_validation.dart';
 
 class ProjectFormSheet extends ConsumerStatefulWidget {
   const ProjectFormSheet({super.key, this.project});
@@ -51,6 +53,43 @@ class _ProjectFormSheetState extends ConsumerState<ProjectFormSheet> {
   /// Proyek final (COMPLETED/CANCELLED) hanya boleh diubah statusnya.
   late bool _wasLocked;
 
+  /// Error validasi relasi tanggal (ditampilkan di form).
+  String? _dateError;
+
+  bool get _isNew => widget.project == null;
+
+  DateTime get _todayOnly {
+    final n = DateTime.now();
+    return DateTime(n.year, n.month, n.day);
+  }
+
+  List<String> _dateErrors() => validateProjectDateRules(
+        eventDate: _eventDate,
+        startDate: _startDate,
+        endDate: _endDate,
+        isNew: _isNew,
+      );
+
+  String? _dateErrorText() {
+    final e = _dateErrors();
+    return e.isEmpty ? null : e.join(' ');
+  }
+
+  void _setEvent(DateTime? d) => setState(() {
+        _eventDate = d;
+        _dateError = _dateErrorText();
+      });
+
+  void _setStart(DateTime? d) => setState(() {
+        _startDate = d;
+        _dateError = _dateErrorText();
+      });
+
+  void _setEnd(DateTime? d) => setState(() {
+        _endDate = d;
+        _dateError = _dateErrorText();
+      });
+
   @override
   void initState() {
     super.initState();
@@ -62,7 +101,7 @@ class _ProjectFormSheetState extends ConsumerState<ProjectFormSheet> {
     _selectedPmId = p?.projectManagerId;
     _selectedPmName = p?.manager ?? '';
     _contractCtrl = TextEditingController(
-        text: p != null ? p.contractValue.toString() : '');
+        text: p != null ? formatInputNumber(p.contractValue) : '');
     _venueCtrl = TextEditingController(text: p?.venue ?? '');
     _descCtrl = TextEditingController(text: p?.description ?? '');
     _clientTypeCtrl = TextEditingController(text: p?.clientType ?? '');
@@ -88,22 +127,49 @@ class _ProjectFormSheetState extends ConsumerState<ProjectFormSheet> {
   Future<void> _pickDate({
     required DateTime? current,
     required ValueChanged<DateTime?> onPicked,
+    DateTime? firstDate,
+    DateTime? lastDate,
   }) async {
-    final now = DateTime.now();
+    final effectiveFirst = firstDate ?? DateTime(2000);
+    final effectiveLast = lastDate ?? DateTime(2100);
+    final base = current ?? DateTime.now();
+    // Clamp initialDate ke dalam rentang agar showDatePicker tidak melempar
+    // assertion, terutama saat Edit dengan data lama yang melanggar constraint.
+    final initial = clampDateToRange(
+      DateTime(base.year, base.month, base.day),
+      effectiveFirst,
+      effectiveLast,
+    );
     final picked = await showDatePicker(
       context: context,
-      initialDate: current ?? now,
-      firstDate: DateTime(2000),
-      lastDate: DateTime(2100),
+      initialDate: initial,
+      firstDate: effectiveFirst,
+      lastDate: effectiveLast,
     );
+    if (!mounted) return;
     if (picked != null) onPicked(picked);
   }
 
   Future<void> _submit() async {
-    if (!_formKey.currentState!.validate()) return;
+    if (!_formKey.currentState!.validate()) {
+      showValidationToast(context, kValidationToastMessage);
+      return;
+    }
+
+    // Validasi relasi tanggal (Mulai <= Deadline <= Event; mode baru:
+    // tidak boleh masa lalu). Dibalas ulang saat submit.
+    final dateErrors = _wasLocked ? <String>[] : _dateErrors();
+    if (dateErrors.isNotEmpty) {
+      setState(() => _dateError = dateErrors.join(' '));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(dateErrors.join('\n')),
+        backgroundColor: AppColors.danger,
+      ));
+      return;
+    }
 
     final contractVal =
-        int.tryParse(_contractCtrl.text.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
+        parseFormattedNumber(_contractCtrl.text)?.toInt() ?? 0;
 
     final existing = widget.project;
     final project = existing == null
@@ -119,7 +185,8 @@ class _ProjectFormSheetState extends ConsumerState<ProjectFormSheet> {
             eventDate: _eventDate,
             startDate: _startDate,
             endDate: _endDate,
-            venue: _venueCtrl.text.trim().isEmpty ? null : _venueCtrl.text.trim(),
+            venue:
+                _venueCtrl.text.trim().isEmpty ? null : _venueCtrl.text.trim(),
             description:
                 _descCtrl.text.trim().isEmpty ? null : _descCtrl.text.trim(),
             clientType: _clientTypeCtrl.text.trim().isEmpty
@@ -142,7 +209,8 @@ class _ProjectFormSheetState extends ConsumerState<ProjectFormSheet> {
             eventDate: _eventDate,
             startDate: _startDate,
             endDate: _endDate,
-            venue: _venueCtrl.text.trim().isEmpty ? null : _venueCtrl.text.trim(),
+            venue:
+                _venueCtrl.text.trim().isEmpty ? null : _venueCtrl.text.trim(),
             description:
                 _descCtrl.text.trim().isEmpty ? null : _descCtrl.text.trim(),
             clientType: _clientTypeCtrl.text.trim().isEmpty
@@ -171,8 +239,7 @@ class _ProjectFormSheetState extends ConsumerState<ProjectFormSheet> {
                 : 'Proyek berhasil ditambah!')));
       } else {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text(
-              'Gagal menyimpan proyek: ${controller.errorMessage}'),
+          content: Text('Gagal menyimpan proyek: ${controller.errorMessage}'),
           backgroundColor: AppColors.danger,
         ));
       }
@@ -245,6 +312,7 @@ class _ProjectFormSheetState extends ConsumerState<ProjectFormSheet> {
                 ),
                 const SizedBox(height: 16),
                 DropdownButtonFormField<ProjectCategory>(
+                  isExpanded: true,
                     initialValue: _category,
                     decoration: const InputDecoration(
                         labelText: 'Kategori',
@@ -265,11 +333,11 @@ class _ProjectFormSheetState extends ConsumerState<ProjectFormSheet> {
                   controller: _contractCtrl,
                   enabled: !fieldsDisabled,
                   keyboardType: TextInputType.number,
-                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                  inputFormatters: const [ThousandsNumberFormatter()],
                   decoration: const InputDecoration(
                       labelText: 'Nilai Kontrak (Rp)',
                       prefixIcon: Icon(Iconsax.money),
-                      hintText: 'Contoh: 25000000'),
+                      hintText: 'Contoh: 25.000.000'),
                   validator: (v) => v == null || v.trim().isEmpty
                       ? 'Nilai kontrak wajib diisi'
                       : null,
@@ -281,9 +349,11 @@ class _ProjectFormSheetState extends ConsumerState<ProjectFormSheet> {
                   enabled: !fieldsDisabled,
                   onPick: () => _pickDate(
                     current: _eventDate,
-                    onPicked: (d) => setState(() => _eventDate = d),
+                    onPicked: _setEvent,
+                    // Mode baru: tidak boleh sebelum hari ini (seperti FE new).
+                    firstDate: _isNew ? _todayOnly : null,
                   ),
-                  onClear: () => setState(() => _eventDate = null),
+                  onClear: () => _setEvent(null),
                 ),
                 _DateTile(
                   label: 'Tanggal Mulai (opsional)',
@@ -291,26 +361,41 @@ class _ProjectFormSheetState extends ConsumerState<ProjectFormSheet> {
                   enabled: !fieldsDisabled,
                   onPick: () => _pickDate(
                     current: _startDate,
-                    onPicked: (d) => setState(() => _startDate = d),
+                    onPicked: _setStart,
+                    firstDate: _isNew ? _todayOnly : null,
                   ),
-                  onClear: () => setState(() => _startDate = null),
+                  onClear: () => _setStart(null),
                 ),
                 _DateTile(
-                  label: 'Tanggal Selesai (opsional)',
+                  label: 'Deadline (opsional)',
                   value: _endDate,
                   enabled: !fieldsDisabled,
                   onPick: () => _pickDate(
                     current: _endDate,
-                    onPicked: (d) => setState(() => _endDate = d),
+                    onPicked: _setEnd,
+                    // firstDate mengikuti Tanggal Mulai (seperti FE deadline min).
+                    // Mode baru tanpa Tanggal Mulai: cukup hari ini.
+                    firstDate: _startDate ?? (_isNew ? _todayOnly : null),
                   ),
-                  onClear: () => setState(() => _endDate = null),
+                  onClear: () => _setEnd(null),
                 ),
+                if (_dateError != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4, bottom: 4),
+                    child: Text(
+                      _dateError!,
+                      style: const TextStyle(
+                        color: AppColors.danger,
+                        fontSize: 12,
+                      ),
+                    ),
+                  ),
                 const SizedBox(height: 8),
                 TextFormField(
                   controller: _venueCtrl,
                   enabled: !fieldsDisabled,
                   decoration: const InputDecoration(
-                      labelText: 'Venue / Lokasi (opsional)',
+                      labelText: 'Lokasi Acara (opsional)',
                       prefixIcon: Icon(Iconsax.location)),
                 ),
                 const SizedBox(height: 16),
@@ -318,7 +403,7 @@ class _ProjectFormSheetState extends ConsumerState<ProjectFormSheet> {
                   controller: _clientTypeCtrl,
                   enabled: !fieldsDisabled,
                   decoration: const InputDecoration(
-                      labelText: 'Tipe Client (opsional)',
+                      labelText: 'Tipe Klien (opsional)',
                       prefixIcon: Icon(Iconsax.building_4)),
                 ),
                 const SizedBox(height: 16),
@@ -396,12 +481,13 @@ class _ProjectFormSheetState extends ConsumerState<ProjectFormSheet> {
   Widget _buildClientDropdown(bool disabled) {
     return ref.watch(clientsProvider).when(
           loading: () => const LinearProgressIndicator(),
-          error: (e, _) => Text('Gagal memuat client: $e'),
+          error: (e, _) => const Text('Gagal memuat data klien. Coba lagi.'),
           data: (clients) {
             final validIds = clients.map((c) => c.id).toSet();
             final currentVal =
                 validIds.contains(_selectedClientId) ? _selectedClientId : null;
             return DropdownButtonFormField<String>(
+              isExpanded: true,
               initialValue: currentVal,
               decoration: const InputDecoration(
                 labelText: 'Client',
@@ -415,9 +501,8 @@ class _ProjectFormSheetState extends ConsumerState<ProjectFormSheet> {
                             : c.name),
                       ))
                   .toList(),
-              validator: (v) => v == null || v.isEmpty
-                  ? 'Client wajib dipilih'
-                  : null,
+              validator: (v) =>
+                  v == null || v.isEmpty ? 'Client wajib dipilih' : null,
               onChanged: disabled
                   ? null
                   : (v) {
@@ -436,15 +521,17 @@ class _ProjectFormSheetState extends ConsumerState<ProjectFormSheet> {
   Widget _buildPmDropdown(bool disabled) {
     return ref.watch(projectManagersProvider).when(
           loading: () => const LinearProgressIndicator(),
-          error: (e, _) => Text('Gagal memuat Project Manager: $e'),
+          error: (e, _) =>
+              const Text('Gagal memuat data Project Manager. Coba lagi.'),
           data: (managers) {
             final validIds = managers.map((m) => '${m['id']}').toSet();
             final currentVal =
                 validIds.contains(_selectedPmId) ? _selectedPmId : null;
             return DropdownButtonFormField<String>(
+              isExpanded: true,
               initialValue: currentVal,
               decoration: const InputDecoration(
-                labelText: 'Project Manager',
+                labelText: 'Manajer Proyek',
                 prefixIcon: Icon(Iconsax.user),
               ),
               items: managers
@@ -494,7 +581,9 @@ class _DateTile extends StatelessWidget {
         leading: const Icon(Iconsax.calendar_1, color: AppColors.primary),
         title: Text(label, style: const TextStyle(fontSize: 13)),
         subtitle: Text(
-          value == null ? 'Belum dipilih' : DateFormat('dd MMMM yyyy').format(value!),
+          value == null
+              ? 'Belum dipilih'
+              : DateFormat('dd/MM/yyyy').format(value!),
           style: TextStyle(
             fontWeight: value == null ? FontWeight.normal : FontWeight.bold,
           ),

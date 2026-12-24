@@ -16,7 +16,7 @@ import '../../domain/entities/project.dart';
 import '../providers/project_providers.dart';
 
 /// Contoh implementasi pola "Tabel di layar lebar, List of Cards di layar kecil".
-/// Pola yang sama dipakai ulang untuk Data Manpower, Data Client, Approval, dst.
+/// Pola yang sama dipakai ulang untuk Data SDM, Data Klien, Persetujuan, dst.
 class ProjectListPage extends ConsumerWidget {
   const ProjectListPage({super.key});
 
@@ -41,7 +41,7 @@ class ProjectListPage extends ConsumerWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('List of All Projects',
+            Text('Daftar Proyek',
                 style: Theme.of(context).textTheme.headlineMedium),
             const SizedBox(height: 16),
             _Toolbar(
@@ -124,7 +124,7 @@ class ProjectListPage extends ConsumerWidget {
             ProjectStatus.draft =>
               const StatusBadge(label: 'New', tone: BadgeTone.info),
             ProjectStatus.active =>
-              const StatusBadge(label: 'On progress', tone: BadgeTone.progress),
+              const StatusBadge(label: 'Sedang Berjalan', tone: BadgeTone.progress),
             ProjectStatus.onHold =>
               const StatusBadge(label: 'On hold', tone: BadgeTone.neutral),
             ProjectStatus.completed =>
@@ -282,7 +282,7 @@ class _Toolbar extends ConsumerWidget {
             items: [
               const DropdownMenuItem<String?>(
                 value: null,
-                child: Text('All PM', style: TextStyle(fontSize: 12)),
+                child: Text('Semua PM', style: TextStyle(fontSize: 12)),
               ),
               for (final pm in pmList)
                 DropdownMenuItem<String?>(
@@ -306,7 +306,7 @@ class _Toolbar extends ConsumerWidget {
               for (var m = 1; m <= 12; m++)
                 DropdownMenuItem<int?>(
                   value: m,
-                  child: Text('Bulan $m', style: const TextStyle(fontSize: 12)),
+                  child: Text(const ['','Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'][m], style: const TextStyle(fontSize: 12)),
                 ),
             ],
             onChanged: (v) =>
