@@ -9,6 +9,7 @@ import 'package:mis_app/core/widgets/responsive_data_view.dart';
 import 'package:mis_app/core/widgets/status_badge.dart';
 import 'package:mis_app/features/approvals/domain/entities/approval_item.dart';
 import 'package:mis_app/features/approvals/presentation/providers/approval_providers.dart';
+import 'package:mis_app/features/approvals/presentation/pages/production_cost_preview_page.dart';
 import 'package:mis_app/features/approvals/presentation/widget/approval_detail_sheet.dart';
 
 class ApprovalListPage extends ConsumerWidget {
@@ -20,14 +21,14 @@ class ApprovalListPage extends ConsumerWidget {
     final pad = context.pagePadding;
 
     return RefreshIndicator(
-        onRefresh: () async => ref.refresh(approvalsProvider),
+        onRefresh: () => ref.refresh(approvalsProvider.future),
         child: SingleChildScrollView(
           padding: EdgeInsets.all(pad),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'Production Cost Approvals',
+                'Persetujuan Biaya Produksi',
                 style: Theme.of(context).textTheme.headlineMedium,
               ),
               const SizedBox(
@@ -61,10 +62,9 @@ class ApprovalListPage extends ConsumerWidget {
                         items: items,
                         columns: _buildColumns(context, ref),
                         onRowTap: (item) =>
-                            ApprovalDetailSheet.show(context, item: item),
+                            Navigator.of(context).push(MaterialPageRoute(builder: (_) => ProductionCostPreviewPage(item: item))),
                         emptyMessage: 'Belum ada pengajuan biaya.',
-                        footer: Text(
-                            'Menampilkan ${items.length} pengajuan',
+                        footer: Text('Menampilkan ${items.length} pengajuan',
                             style: Theme.of(context).textTheme.bodySmall),
                       )),
             ],
@@ -76,7 +76,7 @@ class ApprovalListPage extends ConsumerWidget {
           BuildContext context, WidgetRef ref) =>
       [
         DataColumnDef(
-            label: 'Project Name',
+            label: 'Nama Proyek',
             flex: 3,
             isTitle: true,
             cell: (_, item) => Column(
@@ -97,7 +97,7 @@ class ApprovalListPage extends ConsumerWidget {
                   ],
                 )),
         DataColumnDef(
-            label: 'Deskripsi Item',
+            label: 'Deskripsi',
             flex: 3,
             cell: (_, item) => Text(item.description)),
         DataColumnDef(
@@ -123,14 +123,51 @@ class ApprovalListPage extends ConsumerWidget {
             flex: 2,
             cell: (_, item) => switch (item.status) {
                   ApprovalStatus.pending => const StatusBadge(
-                      label: 'Pending',
+                      label: 'Menunggu',
                       tone: BadgeTone.progress,
                     ),
                   ApprovalStatus.approved => const StatusBadge(
-                      label: 'Approved', tone: BadgeTone.success),
+                      label: 'Disetujui', tone: BadgeTone.success),
                   ApprovalStatus.rejected =>
-                    const StatusBadge(label: 'Rejected', tone: BadgeTone.danger)
+                    const StatusBadge(label: 'Ditolak', tone: BadgeTone.danger)
                 }),
+        DataColumnDef(
+          label: 'Aksi',
+          flex: 3,
+          isAction: true,
+          cell: (ctx, item) => Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              OutlinedButton.icon(
+                onPressed: () => Navigator.of(ctx).push(
+                  MaterialPageRoute(builder: (_) => ProductionCostPreviewPage(item: item)),
+                ),
+                icon: const Icon(Iconsax.document_text, size: 16),
+                label: const Text('Preview PDF'),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: AppColors.primary,
+                  side: const BorderSide(color: AppColors.primary),
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+                  visualDensity: VisualDensity.compact,
+                  textStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                ),
+              ),
+              OutlinedButton.icon(
+                onPressed: () => ApprovalDetailSheet.show(ctx, item: item),
+                icon: const Icon(Iconsax.tick_square, size: 16),
+                label: const Text('Detail / Proses'),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: AppColors.successDark,
+                  side: const BorderSide(color: AppColors.successDark),
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+                  visualDensity: VisualDensity.compact,
+                  textStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                ),
+              ),
+            ],
+          ),
+        ),
       ];
 }
 
@@ -168,7 +205,7 @@ class _ApprovalToolbar extends ConsumerWidget {
             child: Row(
               children: [
                 _buildFilterChip(context,
-                    label: 'All',
+                    label: 'Semua',
                     isSelected: selectedStatus == null,
                     onSelected: () => ref
                         .read(approvalStatusFilterProvider.notifier)
@@ -178,7 +215,7 @@ class _ApprovalToolbar extends ConsumerWidget {
                 ),
                 _buildFilterChip(
                   context,
-                  label: 'Pending',
+                  label: 'Menunggu',
                   isSelected: selectedStatus == ApprovalStatus.pending,
                   onSelected: () => ref
                       .read(approvalStatusFilterProvider.notifier)
@@ -187,7 +224,7 @@ class _ApprovalToolbar extends ConsumerWidget {
                 const SizedBox(width: 8),
                 _buildFilterChip(
                   context,
-                  label: 'Approved',
+                  label: 'Disetujui',
                   isSelected: selectedStatus == ApprovalStatus.approved,
                   onSelected: () => ref
                       .read(approvalStatusFilterProvider.notifier)
@@ -196,7 +233,7 @@ class _ApprovalToolbar extends ConsumerWidget {
                 const SizedBox(width: 8),
                 _buildFilterChip(
                   context,
-                  label: 'Rejected',
+                  label: 'Ditolak',
                   isSelected: selectedStatus == ApprovalStatus.rejected,
                   onSelected: () => ref
                       .read(approvalStatusFilterProvider.notifier)

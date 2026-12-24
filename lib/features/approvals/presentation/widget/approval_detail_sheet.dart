@@ -4,6 +4,7 @@ import 'package:iconsax_flutter/iconsax_flutter.dart';
 import 'package:intl/intl.dart';
 import 'package:mis_app/core/theme/app_colors.dart';
 import 'package:mis_app/core/utils/formatters.dart';
+import 'package:mis_app/core/utils/form_validation.dart';
 import 'package:mis_app/core/widgets/status_badge.dart';
 import 'package:mis_app/features/approvals/domain/entities/approval_item.dart';
 import 'package:mis_app/features/approvals/domain/entities/cost_review.dart';
@@ -201,6 +202,8 @@ class ApprovalDetailSheet extends ConsumerWidget {
                     onPressed: () {
                       if (formKey.currentState!.validate()) {
                         Navigator.pop(ctx, true);
+                      } else {
+                        showValidationToast(ctx, kValidationToastMessage);
                       }
                     },
                     child: const Text('Tolak Pengajuan'))
@@ -384,6 +387,37 @@ class ApprovalDetailSheet extends ConsumerWidget {
                 ),
               )
             ],
+            if (item.status == ApprovalStatus.approved && (item.statusNote != null && item.statusNote!.isNotEmpty)) ...[
+              const SizedBox(height: 12),
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                    color: AppColors.success.withValues(alpha: 0.08),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: AppColors.success)),
+                child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  const Icon(Iconsax.tick_circle, color: AppColors.success, size: 20),
+                  const SizedBox(width: 10),
+                  Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    const Text('Catatan Persetujuan:', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.success)),
+                    const SizedBox(height: 2),
+                    Text(item.statusNote!, style: const TextStyle(fontSize: 13, color: AppColors.textBody)),
+                  ])),
+                ]),
+              ),
+            ],
+            if (item.createdByName != null && item.createdByName!.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text('Diajukan oleh: ${item.createdByName}',
+                    style: const TextStyle(
+                        fontSize: 12, color: AppColors.gray500)),
+              ),
+            if (item.approvedByName != null && item.approvedByName!.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text('Diputuskan oleh: ${item.approvedByName}', style: const TextStyle(fontSize: 12, color: AppColors.gray500)),
+              ),
             const SizedBox(
               height: 24,
             ),
