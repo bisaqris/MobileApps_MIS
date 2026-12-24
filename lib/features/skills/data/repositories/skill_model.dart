@@ -10,10 +10,20 @@ class SkillModel extends Skill {
   });
 
   factory SkillModel.fromJson(Map<String, dynamic> json) {
+    final rawActive = json['isActive'];
+    final bool isActive;
+    if (rawActive is bool) {
+      isActive = rawActive;
+    } else if (rawActive == null) {
+      isActive = true;
+    } else {
+      final v = rawActive.toString().trim().toLowerCase();
+      isActive = !(v == 'false' || v == '0');
+    }
     return SkillModel(
       id: json['id']?.toString() ?? '',
       name: json['name']?.toString() ?? '',
-      isActive: json['isActive'] is bool ? json['isActive'] as bool : true,
+      isActive: isActive,
       createdAt: _parseDate(json['createdAt'] ?? json['created_at']),
       updatedAt: _parseDate(json['updatedAt'] ?? json['updated_at']),
     );

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:mis_app/core/utils/form_validation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:iconsax_flutter/iconsax_flutter.dart';
 
@@ -31,7 +32,7 @@ class SkillListPage extends ConsumerWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'Skill Management',
+              'Manajemen Keahlian',
               style: Theme.of(context).textTheme.headlineMedium,
             ),
             const SizedBox(height: 4),
@@ -136,7 +137,7 @@ class SkillListPage extends ConsumerWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 IconButton(
-                  tooltip: 'Edit Skill',
+                  tooltip: 'Edit Keahlian',
                   onPressed: () =>
                       _showSkillFormDialog(context, ref, skill: skill),
                   icon: const Icon(Iconsax.edit_2, size: 20),
@@ -196,8 +197,8 @@ class SkillListPage extends ConsumerWidget {
           SnackBar(
             content: Text(
               success
-                  ? 'Skill "${skill.name}" berhasil dihapus.'
-                  : 'Gagal menghapus skill: ${controller.errorMessage}',
+                  ? 'Keahlian "${skill.name}" berhasil dihapus.'
+                  : 'Gagal menghapus keahlian: ${controller.errorMessage}',
             ),
             backgroundColor: success ? null : AppColors.danger,
           ),
@@ -287,7 +288,10 @@ class _SkillFormDialogState extends ConsumerState<_SkillFormDialog> {
   }
 
   Future<void> _submit() async {
-    if (!_formKey.currentState!.validate()) return;
+    if (!_formKey.currentState!.validate()) {
+      showValidationToast(context, kValidationToastMessage);
+      return;
+    }
 
     final isEdit = widget.skill != null;
     final controller = ref.read(skillControllerProvider.notifier);
@@ -305,15 +309,15 @@ class _SkillFormDialogState extends ConsumerState<_SkillFormDialog> {
         SnackBar(
           content: Text(
             isEdit
-                ? 'Skill berhasil diperbarui!'
-                : 'Skill berhasil ditambahkan!',
+                ? 'Keahlian diperbarui!'
+                : 'Keahlian berhasil ditambahkan!',
           ),
         ),
       );
     } else {
       ScaffoldMessenger.maybeOf(context)?.showSnackBar(
         SnackBar(
-          content: Text('Gagal menyimpan skill: ${controller.errorMessage}'),
+          content: Text('Gagal menyimpan keahlian: ${controller.errorMessage}'),
           backgroundColor: AppColors.danger,
         ),
       );
@@ -326,7 +330,7 @@ class _SkillFormDialogState extends ConsumerState<_SkillFormDialog> {
     final isLoading = ref.watch(skillControllerProvider).isLoading;
 
     return AlertDialog(
-      title: Text(isEdit ? 'Edit Skill' : 'Tambah Skill Baru'),
+      title: Text(isEdit ? 'Edit Keahlian' : 'Tambah Keahlian Baru'),
       content: SizedBox(
         width: 380,
         child: Form(
