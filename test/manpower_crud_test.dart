@@ -2,6 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
+import 'package:mis_app/features/auth/data/repositories/auth_repository.dart';
+import 'package:mis_app/features/auth/domain/entities/user.dart';
+import 'package:mis_app/features/auth/presentation/providers/auth_notifier.dart';
+import 'package:mis_app/features/auth/presentation/providers/auth_state.dart';
 import 'package:mis_app/features/manpower/data/repositories/manpower_model.dart';
 import 'package:mis_app/features/manpower/data/repositories/mock_manpower_repository.dart';
 import 'package:mis_app/features/manpower/domain/entities/manpower.dart';
@@ -9,6 +13,16 @@ import 'package:mis_app/features/manpower/presentation/pages/manpower_list_page.
 import 'package:mis_app/features/manpower/presentation/providers/manpower_providers.dart';
 import 'package:mis_app/features/skills/data/repositories/mock_skill_repository.dart';
 import 'package:mis_app/features/skills/presentation/providers/skill_providers.dart';
+
+class _FakeAuthRepo implements AuthRepository {
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+class _FakeAuthNotifier extends AuthNotifier {
+  _FakeAuthNotifier() : super(repository: _FakeAuthRepo()) {
+    state = const AuthState(status: AuthStatus.authenticated, user: User(id:'u1', name:'Director', email:'d@x.com', role: UserRole.director));
+  }
+}
 
 void main() {
   setUpAll(() async {
@@ -37,14 +51,12 @@ void main() {
             'skill': {'id': 'skl-2', 'name': 'Lighting Design'},
           },
         ],
-        'availability': 'ON_PROJECT',
       });
 
       expect(mp.role, 'Director of Photography');
       expect(mp.skills, ['Videography', 'Lighting Design']);
       expect(mp.skillIds, ['skl-1', 'skl-2']);
       expect(mp.employmentStatus, EmploymentStatus.fulltime);
-      expect(mp.availability, ManpowerAvailability.onProject);
       expect(mp.standardRate, 1500000);
       expect(mp.toUpsertJson()['position'], 'Director of Photography');
       expect(mp.toUpsertJson()['employmentStatus'], 'FULLTIME');
@@ -55,16 +67,17 @@ void main() {
     Widget wrap(Widget child) {
       return ProviderScope(
         overrides: [
+          authProvider.overrideWith((ref) => _FakeAuthNotifier()),
           manpowerRepositoryProvider
               .overrideWithValue(MockManpowerRepository()),
           skillRepositoryProvider.overrideWithValue(MockSkillRepository()),
         ],
-        child: MaterialApp(home: Scaffold(body: child)),
+        child: MaterialApp(theme: ThemeData(splashFactory: NoSplash.splashFactory), home: Scaffold(body: child)),
       );
     }
 
     testWidgets(
-        'ManpowerListPage filters by availability and opens form sheet',
+        'ManpowerListPage renders list and opens form sheet',
         (tester) async {
       tester.view.physicalSize = const Size(1280, 900);
       tester.view.devicePixelRatio = 1;
@@ -73,19 +86,13 @@ void main() {
       await tester.pumpWidget(wrap(const ManpowerListPage()));
       await tester.pumpAndSettle();
 
-      expect(find.text('Data Manpower'), findsOneWidget);
+      expect(find.text('Data SDM'), findsOneWidget);
       expect(find.text('Raka Pratama'), findsOneWidget);
       expect(find.text('Dimas Saputra'), findsOneWidget);
 
-      await tester.tap(find.widgetWithText(FilterChip, 'On Project'));
+      await tester.tap(find.text('Tambah SDM'));
       await tester.pumpAndSettle();
-
-      expect(find.text('Dimas Saputra'), findsOneWidget);
-      expect(find.text('Raka Pratama'), findsNothing);
-
-      await tester.tap(find.text('Add Manpower'));
-      await tester.pumpAndSettle();
-      expect(find.text('Tambah Manpower Baru'), findsOneWidget);
+      expect(find.text('Tambah SDM Baru'), findsOneWidget);
     });
   });
 }

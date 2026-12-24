@@ -45,7 +45,7 @@ void main() {
           projectRepositoryProvider
               .overrideWithValue(MockProjectRepository()),
         ],
-        child: MaterialApp(home: Scaffold(body: child)),
+        child: MaterialApp(theme: ThemeData(splashFactory: NoSplash.splashFactory), home: Scaffold(body: child)),
       );
     }
 
@@ -59,13 +59,13 @@ void main() {
       await tester.pumpWidget(wrap(const CompanyListPage()));
       await tester.pumpAndSettle();
 
-      expect(find.text('Data Perusahaan (Company)'), findsOneWidget);
+      expect(find.text('Data Perusahaan'), findsOneWidget);
       expect(find.text('PT Telkom Indonesia'), findsOneWidget);
 
       await tester.tap(find.text('PT Telkom Indonesia'));
       await tester.pumpAndSettle();
 
-      expect(find.text('Daftar Project Terhubung'), findsOneWidget);
+      expect(find.text('Daftar Proyek Terhubung'), findsOneWidget);
       expect(find.text('Annual Summit Livestream'), findsOneWidget);
     });
   });
