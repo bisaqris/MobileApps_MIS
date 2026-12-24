@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:mis_app/core/utils/form_validation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:iconsax_flutter/iconsax_flutter.dart';
 
@@ -32,7 +33,7 @@ class ClientListPage extends ConsumerWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Data Client',
+            Text('Data Klien',
                 style: Theme.of(context).textTheme.headlineMedium),
             const SizedBox(height: 16),
             _Toolbar(
@@ -190,11 +191,37 @@ class ClientListPage extends ConsumerWidget {
                     style: Theme.of(ctx).textTheme.titleLarge,
                   ),
                   const SizedBox(height: 16),
-                  ref.watch(companiesProvider).when(
-                        loading: () => const LinearProgressIndicator(),
-                        error: (e, _) => Text(
-                          'Gagal memuat company: ${e.toString().replaceFirst('Exception: ', '')}',
-                          style: const TextStyle(color: AppColors.danger),
+                  Consumer(builder: (context, ref, _) {
+                    final companiesAsync = ref.watch(companiesProvider);
+                    return companiesAsync.when(
+                        loading: () => const Padding(
+                          padding: EdgeInsets.symmetric(vertical: 8),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text('Memuat daftar perusahaan...',
+                                  style: TextStyle(
+                                      fontSize: 12,
+                                      color: AppColors.gray500)),
+                              SizedBox(height: 8),
+                              LinearProgressIndicator(),
+                            ],
+                          ),
+                        ),
+                        error: (e, _) => Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Gagal memuat perusahaan: ${e.toString().replaceFirst('Exception: ', '')}',
+                              style: const TextStyle(color: AppColors.danger),
+                            ),
+                            const SizedBox(height: 8),
+                            OutlinedButton.icon(
+                              onPressed: () => ref.invalidate(companiesProvider),
+                              icon: const Icon(Iconsax.refresh, size: 16),
+                              label: const Text('Coba Lagi'),
+                            ),
+                          ],
                         ),
                         data: (companies) {
                           final validIds = companies.map((c) => c.id).toSet();
@@ -203,12 +230,14 @@ class ClientListPage extends ConsumerWidget {
                               : null;
                           return DropdownButtonFormField<String>(
                             initialValue: currentVal,
+                            isExpanded: true,
                             decoration: const InputDecoration(
                                 labelText: 'Perusahaan (wajib)'),
                             items: companies
                                 .map((c) => DropdownMenuItem(
                                       value: c.id,
-                                      child: Text(c.name),
+                                      child: Text(c.name,
+                                          overflow: TextOverflow.ellipsis),
                                     ))
                                 .toList(),
                             validator: (v) => v == null || v.isEmpty
@@ -218,11 +247,12 @@ class ClientListPage extends ConsumerWidget {
                                 setSheetState(() => selectedCompanyId = v),
                           );
                         },
-                      ),
+                      );
+                  }),
                   const SizedBox(height: 12),
                   TextFormField(
                     controller: nameCtrl,
-                    decoration: const InputDecoration(labelText: 'Nama PIC'),
+                    decoration: const InputDecoration(labelText: 'Nama PIC (Penanggung Jawab)'),
                     validator: (v) =>
                         v == null || v.trim().isEmpty ? 'Wajib diisi' : null,
                   ),
@@ -256,7 +286,16 @@ class ClientListPage extends ConsumerWidget {
                   const SizedBox(height: 20),
                   FilledButton(
                     onPressed: () async {
-                      if (!formKey.currentState!.validate()) return;
+                      if (!formKey.currentState!.validate()) {
+                        showValidationToast(ctx, kValidationToastMessage);
+                        return;
+                      }
+                      if (selectedCompanyId == null ||
+                          selectedCompanyId!.trim().isEmpty) {
+                        showValidationToast(ctx,
+                            'Perusahaan wajib dipilih. Pastikan daftar perusahaan sudah dimuat.');
+                        return;
+                      }
                       final payload = Client(
                         id: client?.id ?? '',
                         name: nameCtrl.text.trim(),
@@ -274,13 +313,13 @@ class ClientListPage extends ConsumerWidget {
                         Navigator.pop(ctx);
                         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
                           content: Text(client == null
-                              ? 'Client berhasil ditambahkan.'
-                              : 'Client berhasil diperbarui.'),
+                              ? 'Klien berhasil ditambahkan.'
+                              : 'Klien berhasil diperbarui.'),
                         ));
                       } else {
                         ScaffoldMessenger.of(ctx).showSnackBar(SnackBar(
                           content: Text(
-                              'Gagal menyimpan client: ${ctrl.errorMessage}'),
+                              'Gagal menyimpan klien: ${ctrl.errorMessage}'),
                           backgroundColor: AppColors.danger,
                         ));
                       }
