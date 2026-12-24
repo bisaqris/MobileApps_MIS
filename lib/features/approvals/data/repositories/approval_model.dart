@@ -19,6 +19,7 @@ class ApprovalModel extends ApprovalItem {
     super.submittedAt,
     super.approvedAt,
     super.approvedByName,
+    super.createdByName,
     required super.createdAt,
   });
 
@@ -75,6 +76,10 @@ class ApprovalModel extends ApprovalItem {
     if (json['approvedBy'] is Map && json['approvedBy']['name'] != null) {
       approvedByName = json['approvedBy']['name'].toString();
     }
+    String? createdByName;
+    if (json['createdBy'] is Map && json['createdBy']['name'] != null) {
+      createdByName = json['createdBy']['name'].toString();
+    }
 
     return ApprovalModel(
       id: json['id']?.toString() ?? '',
@@ -95,6 +100,7 @@ class ApprovalModel extends ApprovalItem {
       submittedAt: _parseDate(json['submittedAt'] ?? json['submitted_at']),
       approvedAt: _parseDate(json['approvedAt'] ?? json['approved_at']),
       approvedByName: approvedByName,
+      createdByName: createdByName,
       createdAt: createdAt,
     );
   }
@@ -117,6 +123,8 @@ class ApprovalModel extends ApprovalItem {
       'statusNote': statusNote,
       'submittedAt': submittedAt?.toIso8601String(),
       'approvedAt': approvedAt?.toIso8601String(),
+      'approvedByName': approvedByName,
+      'createdByName': createdByName,
       'createdAt': createdAt.toIso8601String(),
     };
   }

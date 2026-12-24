@@ -6,11 +6,11 @@ extension ApprovalStatusX on ApprovalStatus {
   String get label {
     switch (this) {
       case ApprovalStatus.pending:
-        return 'Pending';
+        return 'Menunggu';
       case ApprovalStatus.approved:
-        return 'Approved';
+        return 'Disetujui';
       case ApprovalStatus.rejected:
-        return 'Rejected';
+        return 'Ditolak';
     }
   }
 
@@ -45,6 +45,7 @@ class ApprovalItem extends Equatable {
     this.submittedAt,
     this.approvedAt,
     this.approvedByName,
+    this.createdByName,
     required this.createdAt,
   });
 
@@ -65,6 +66,7 @@ class ApprovalItem extends Equatable {
   final DateTime? submittedAt;
   final DateTime? approvedAt;
   final String? approvedByName;
+  final String? createdByName;
   final DateTime createdAt;
 
   @override
@@ -86,6 +88,7 @@ class ApprovalItem extends Equatable {
         submittedAt,
         approvedAt,
         approvedByName,
+        createdByName,
         createdAt,
       ];
 }

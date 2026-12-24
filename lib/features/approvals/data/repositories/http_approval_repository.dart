@@ -19,7 +19,7 @@ class HttpApprovalRepository implements ApprovalRepository {
       // `search`; filter tetap dilakukan juga di sisi aplikasi agar hasil
       // konsisten saat backend mengabaikan salah satu parameter.
       final response = await dio.get<dynamic>(
-        '/production-costs/applications',
+        ApiEndpoints.productionCostApplications,
         queryParameters: {
           if (status != null) 'status': status.apiValue,
           if (query.trim().isNotEmpty) 'search': query.trim(),
@@ -102,8 +102,10 @@ class HttpApprovalRepository implements ApprovalRepository {
   @override
   Future<void> rejectCost(String id, String note) async {
     try {
-      await dio.patch('/production-costs/$id/reject',
-          data: {'rejectionNote': note});
+      await dio.patch<dynamic>(
+        ApiEndpoints.productionCostReject(id),
+        data: {'rejectionNote': note},
+      );
     } on DioException catch (e) {
       throw Exception(extractApiErrorMessage(
         e,
