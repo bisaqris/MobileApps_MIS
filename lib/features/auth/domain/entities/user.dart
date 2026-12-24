@@ -1,11 +1,11 @@
 import 'package:equatable/equatable.dart';
 
 enum UserRole {
-  director('Director'),
-  finance('Finance'),
-  sales('Sales'),
-  projectManager('Project Manager'),
-  production('Production');
+  director('Direktur'),
+  finance('Keuangan'),
+  sales('Penjualan'),
+  projectManager('Manajer Proyek'),
+  production('Produksi');
 
   const UserRole(this.label);
   final String label;

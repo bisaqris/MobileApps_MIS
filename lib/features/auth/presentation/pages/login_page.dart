@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:mis_app/core/utils/form_validation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:iconsax_flutter/iconsax_flutter.dart';
 
@@ -29,7 +30,10 @@ class _LoginPageState extends ConsumerState<LoginPage> {
   }
 
   void _submit() {
-    if (!_formKey.currentState!.validate()) return;
+    if (!_formKey.currentState!.validate()) {
+      showValidationToast(context, kValidationToastMessage);
+      return;
+    }
 
     ref.read(authProvider.notifier).login(
           email: _emailController.text.trim(),
@@ -135,15 +139,15 @@ class _LoginPageState extends ConsumerState<LoginPage> {
   }
 
   Widget _buildBrandingColumn() {
-    return Column(
+    return const Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
         Row(
           children: [
-            const AppLogo.white(size: 40),
-            const SizedBox(width: 12),
-            const Text(
+            AppLogo.white(size: 40),
+            SizedBox(width: 12),
+            Text(
               'Makromedia',
               style: TextStyle(
                 color: Colors.white,
@@ -153,9 +157,9 @@ class _LoginPageState extends ConsumerState<LoginPage> {
             ),
           ],
         ),
-        const SizedBox(height: 48),
-        const Text(
-          'WELCOME BACK!',
+        SizedBox(height: 48),
+        Text(
+          'Selamat Datang Kembali',
           style: TextStyle(
             color: Colors.white,
             fontSize: 32,
@@ -163,8 +167,8 @@ class _LoginPageState extends ConsumerState<LoginPage> {
             letterSpacing: 0.5,
           ),
         ),
-        const SizedBox(height: 16),
-        const Text(
+        SizedBox(height: 16),
+        Text(
           'Please sign in to access your\ndashboard and manage everything in\none place.',
           style: TextStyle(
             color: Colors.white,
@@ -198,7 +202,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
             keyboardType: TextInputType.emailAddress,
             textInputAction: TextInputAction.next,
             style: const TextStyle(color: Colors.white),
-            decoration: _loginInputDecoration(hintText: 'Enter your email'),
+            decoration: _loginInputDecoration(hintText: 'Masukkan email'),
             validator: (value) {
               if (value == null || value.trim().isEmpty) {
                 return 'Email wajib diisi';
@@ -214,7 +218,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
           const SizedBox(height: 24),
 
           const Text(
-            'Password',
+            'Kata Sandi',
             style: TextStyle(
               color: Colors.white,
               fontSize: 16,
@@ -229,7 +233,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
             onFieldSubmitted: (_) => _submit(),
             style: const TextStyle(color: Colors.white),
             decoration: _loginInputDecoration(
-              hintText: 'Enter your password',
+              hintText: 'Masukkan kata sandi',
               suffixIcon: IconButton(
                 icon: Icon(
                   _obscurePassword ? Iconsax.eye_slash : Iconsax.eye,
@@ -242,10 +246,10 @@ class _LoginPageState extends ConsumerState<LoginPage> {
             ),
             validator: (value) {
               if (value == null || value.isEmpty) {
-                return 'Password wajib diisi';
+                return 'Kata sandi wajib diisi';
               }
               if (value.length < 6) {
-                return 'Password minimal 6 karakter';
+                return 'Kata sandi minimal 6 karakter';
               }
               return null;
             },

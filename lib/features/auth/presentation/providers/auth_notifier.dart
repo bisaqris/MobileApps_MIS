@@ -50,7 +50,6 @@ class AuthNotifier extends StateNotifier<AuthState> {
         clearError: true,
       );
     } on DioException {
-
       if (storedUser == null && state.status != AuthStatus.unauthenticated) {
         state = state.copyWith(
           status: AuthStatus.unauthenticated,
@@ -101,7 +100,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
   }
 
   Future<void> logout() async {
-    await repository.clearTokens();
+    await repository.logout();
     state = state.copyWith(
       status: AuthStatus.unauthenticated,
       clearError: true,
@@ -110,6 +109,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
   }
 
   void forceLogout() {
+    // Paksa logout lokal (dipakai interceptor saat 401 / token korup).
     repository.clearTokens();
     state = state.copyWith(
       status: AuthStatus.unauthenticated,

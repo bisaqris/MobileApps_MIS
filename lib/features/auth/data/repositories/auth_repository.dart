@@ -128,6 +128,48 @@ class AuthRepository {
       }
     }
   }
+
+  /// Logout: cabut refresh token di server (best-effort), lalu hapus sesi lokal.
+  Future<void> logout() async {
+    try {
+      final refresh = await storage.read(key: StorageKeys.refreshToken);
+      if (!_useMockAuth && refresh != null && refresh.isNotEmpty) {
+        await dio.post<dynamic>(
+          ApiEndpoints.logout,
+          data: {'refreshToken': refresh},
+        );
+      }
+    } catch (_) {
+      // Best-effort: tetap bersihkan sesi lokal meski revoke gagal.
+    } finally {
+      await clearTokens();
+    }
+  }
+
+  Future<void> refreshToken() async {
+    final refresh = await storage.read(key: StorageKeys.refreshToken);
+    if (refresh == null || refresh.isEmpty) {
+      throw Exception('Refresh token tidak tersedia.');
+    }
+    final response = await dio.post<Map<String, dynamic>>(
+      ApiEndpoints.refresh,
+      data: {'refreshToken': refresh},
+    );
+    final payload = unwrapApiData(response.data);
+    if (payload is! Map<String, dynamic>) {
+      throw Exception('Format response refresh token tidak valid.');
+    }
+    final accessToken =
+        (payload['accessToken'] ?? payload['token'] ?? '').toString();
+    final newRefresh = (payload['refreshToken'] ?? '').toString();
+    if (accessToken.isEmpty) {
+      throw Exception('Access token kosong pada response refresh.');
+    }
+    await storage.write(key: StorageKeys.accessToken, value: accessToken);
+    if (newRefresh.isNotEmpty) {
+      await storage.write(key: StorageKeys.refreshToken, value: newRefresh);
+    }
+  }
 }
 
 final authRepositoryProvider = Provider<AuthRepository>((ref) {
