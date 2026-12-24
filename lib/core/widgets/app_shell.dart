@@ -29,7 +29,7 @@ const _allSections = <_MenuSection>[
   _MenuSection(null, [
     _MenuItem('Dashboard', Iconsax.home_2, AppRoutes.dashboard),
     _MenuItem(
-      'List Application Cost',
+      'Pengajuan Biaya',
       Iconsax.document_text,
       AppRoutes.approvals,
       allowedRoles: {UserRole.director},
@@ -37,47 +37,67 @@ const _allSections = <_MenuSection>[
   ]),
   _MenuSection('SALES', [
     _MenuItem(
-      'Project List',
+      'Daftar Proyek',
       Iconsax.document,
       AppRoutes.projects,
-      allowedRoles: {UserRole.director, UserRole.sales, UserRole.projectManager},
+      allowedRoles: {
+        UserRole.director,
+        UserRole.sales,
+        UserRole.projectManager
+      },
     ),
     _MenuItem(
-      'History Project',
+      'Riwayat Proyek',
       Iconsax.chart_square,
       AppRoutes.history,
-      allowedRoles: {UserRole.director, UserRole.sales, UserRole.projectManager},
+      allowedRoles: {
+        UserRole.director,
+        UserRole.sales,
+        UserRole.projectManager
+      },
     ),
   ]),
   _MenuSection('MANPOWER', [
     _MenuItem(
-      'Data Manpower',
+      'Data SDM',
       Iconsax.people,
       AppRoutes.manpower,
-      allowedRoles: {UserRole.director, UserRole.projectManager, UserRole.production},
+      allowedRoles: {
+        UserRole.director,
+        UserRole.projectManager,
+        UserRole.production
+      },
     ),
     _MenuItem(
-      'Skill Management',
+      'Manajemen Keahlian',
       Iconsax.star,
       AppRoutes.skills,
-      allowedRoles: {UserRole.director, UserRole.projectManager, UserRole.production},
+      allowedRoles: {
+        UserRole.director,
+        UserRole.projectManager,
+        UserRole.production
+      },
     ),
     _MenuItem(
-      'Data Position',
+      'Data Jabatan',
       Iconsax.briefcase,
       AppRoutes.positions,
-      allowedRoles: {UserRole.director, UserRole.projectManager, UserRole.production},
+      allowedRoles: {
+        UserRole.director,
+        UserRole.projectManager,
+        UserRole.production
+      },
     ),
   ]),
   _MenuSection('CLIENT DATA', [
     _MenuItem(
-      'Data Client',
+      'Data Klien',
       Iconsax.profile_2user,
       AppRoutes.clients,
       allowedRoles: {UserRole.director, UserRole.sales},
     ),
     _MenuItem(
-      'Data Company',
+      'Data Perusahaan',
       Iconsax.buildings_2,
       AppRoutes.companies,
       allowedRoles: {UserRole.director, UserRole.sales},
@@ -85,13 +105,13 @@ const _allSections = <_MenuSection>[
   ]),
   _MenuSection('SETTING', [
     _MenuItem(
-      'Category Cost',
+      'Kategori Biaya',
       Iconsax.tag,
       AppRoutes.categoryCost,
       allowedRoles: {UserRole.director, UserRole.finance},
     ),
     _MenuItem(
-      'Invoice Setting',
+      'Pengaturan Invoice',
       Iconsax.receipt_item,
       AppRoutes.invoiceSetting,
       allowedRoles: {UserRole.director, UserRole.finance},
@@ -184,49 +204,113 @@ class AppShell extends ConsumerWidget {
           role == UserRole.director ||
           role == UserRole.sales ||
           role == UserRole.projectManager)
-        const _MenuItem('Projects', Iconsax.document, AppRoutes.projects),
+        const _MenuItem('Daftar Proyek', Iconsax.document, AppRoutes.projects),
       if (role == null || role == UserRole.director)
         const _MenuItem(
-            'Approvals', Iconsax.document_text, AppRoutes.approvals),
+            'Persetujuan', Iconsax.document_text, AppRoutes.approvals),
       if (role == null ||
           role == UserRole.director ||
           role == UserRole.projectManager ||
           role == UserRole.production)
-        const _MenuItem('Manpower', Iconsax.people, AppRoutes.manpower),
+        const _MenuItem('SDM', Iconsax.people, AppRoutes.manpower),
     ].take(4).toList();
 
     final primaryPaths = primaryItems.map((e) => e.path).toSet();
     var currentIndex = primaryItems.indexWhere(
-      (item) =>
-          location == item.path || location.startsWith('${item.path}/'),
+      (item) => location == item.path || location.startsWith('${item.path}/'),
     );
     // Jika halaman aktif bukan salah satu tab utama, sorot tab "Menu" (index terakhir).
     if (currentIndex < 0) currentIndex = primaryItems.length;
 
-    return NavigationBar(
-      selectedIndex: currentIndex,
-      onDestinationSelected: (idx) {
-        if (idx < primaryItems.length) {
-          context.go(primaryItems[idx].path);
-        } else {
-          _showMoreMenuSheet(context, user, primaryPaths);
-        }
-      },
-      backgroundColor: AppColors.white,
-      indicatorColor: AppColors.primary50,
-      destinations: [
-        for (final item in primaryItems)
-          NavigationDestination(
-            icon: Icon(item.icon, color: AppColors.gray500),
-            selectedIcon: Icon(item.icon, color: AppColors.primary),
-            label: item.label,
-          ),
-        const NavigationDestination(
-          icon: Icon(Iconsax.category, color: AppColors.gray500),
-          selectedIcon: Icon(Iconsax.category, color: AppColors.primary),
-          label: 'Menu',
+    final destinations =
+        <({IconData icon, String label, bool selected, VoidCallback onTap})>[
+      for (var i = 0; i < primaryItems.length; i++)
+        (
+          icon: primaryItems[i].icon,
+          label: primaryItems[i].label,
+          selected: currentIndex == i,
+          onTap: () => context.go(primaryItems[i].path),
         ),
-      ],
+      (
+        icon: Iconsax.category,
+        label: 'Menu',
+        selected: currentIndex == primaryItems.length,
+        onTap: () => _showMoreMenuSheet(context, user, primaryPaths),
+      ),
+    ];
+
+    return NavigationBarTheme(
+      data: const NavigationBarThemeData(
+        labelTextStyle: WidgetStatePropertyAll(
+          TextStyle(fontSize: 11, fontWeight: FontWeight.w500),
+        ),
+      ),
+      child: Material(
+        color: AppColors.white,
+        elevation: 3,
+        child: SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                for (final d in destinations)
+                  Expanded(
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(12),
+                      onTap: d.onTap,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 6),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          crossAxisAlignment: CrossAxisAlignment.center,
+                          children: [
+                            AnimatedContainer(
+                              duration: const Duration(milliseconds: 180),
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 16, vertical: 6),
+                              decoration: BoxDecoration(
+                                color: d.selected
+                                    ? AppColors.primary50
+                                    : Colors.transparent,
+                                borderRadius: BorderRadius.circular(16),
+                              ),
+                              child: Icon(
+                                d.icon,
+                                size: 22,
+                                color: d.selected
+                                    ? AppColors.primary
+                                    : AppColors.gray500,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              d.label,
+                              textAlign: TextAlign.center,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: d.selected
+                                    ? FontWeight.w600
+                                    : FontWeight.w500,
+                                color: d.selected
+                                    ? AppColors.primary
+                                    : AppColors.gray500,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 
@@ -275,7 +359,8 @@ class AppShell extends ConsumerWidget {
                 for (final section in sections) ...[
                   if (section.title != null)
                     Padding(
-                      padding: const EdgeInsets.only(left: 12, top: 8, bottom: 4),
+                      padding:
+                          const EdgeInsets.only(left: 12, top: 8, bottom: 4),
                       child: Text(
                         section.title!,
                         style: const TextStyle(
@@ -338,12 +423,10 @@ class _Sidebar extends StatelessWidget {
   const _Sidebar({
     required this.location,
     required this.user,
-    this.closeOnTap = false,
   });
 
   final String location;
   final User? user;
-  final bool closeOnTap;
 
   @override
   Widget build(BuildContext context) {
@@ -357,7 +440,6 @@ class _Sidebar extends StatelessWidget {
             child: ListView(
               padding: const EdgeInsets.fromLTRB(24, 24, 24, 24),
               children: [
-
                 Row(children: [
                   const AppLogo(size: 48),
                   const SizedBox(width: 12),
@@ -367,7 +449,6 @@ class _Sidebar extends StatelessWidget {
                   ),
                 ]),
                 const SizedBox(height: 24),
-
                 for (final s in sections) ...[
                   if (s.title != null)
                     Padding(
@@ -382,7 +463,6 @@ class _Sidebar extends StatelessWidget {
                       item: item,
                       selected: location.startsWith(item.path),
                       onTap: () {
-                        if (closeOnTap) Navigator.of(context).pop();
                         context.go(item.path);
                       },
                     ),
@@ -390,9 +470,8 @@ class _Sidebar extends StatelessWidget {
               ],
             ),
           ),
-
           const Divider(height: 1),
-          _UserTile(user: user, closeOnTap: closeOnTap),
+          _UserTile(user: user),
         ],
       ),
     );
@@ -400,10 +479,9 @@ class _Sidebar extends StatelessWidget {
 }
 
 class _UserTile extends ConsumerWidget {
-  const _UserTile({required this.user, this.closeOnTap = false});
+  const _UserTile({required this.user});
 
   final User? user;
-  final bool closeOnTap;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -411,7 +489,6 @@ class _UserTile extends ConsumerWidget {
 
     return InkWell(
       onTap: () {
-        if (closeOnTap) Navigator.of(context).pop();
         context.go(AppRoutes.profile);
       },
       child: Padding(
@@ -455,9 +532,8 @@ class _UserTile extends ConsumerWidget {
               ),
             ),
             IconButton(
-              tooltip: 'Logout',
+              tooltip: 'Keluar',
               onPressed: () {
-                if (closeOnTap) Navigator.of(context).pop();
                 ref.read(authProvider.notifier).logout();
               },
               icon: const Icon(
